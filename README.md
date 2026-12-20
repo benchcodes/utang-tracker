@@ -1,0 +1,130 @@
+# Utang Tracker
+
+A mobile-first, offline-capable utang tracker for **SPayLater, Sloan, personal utang, credit cards, and other bills**. See what is due, log payments, and find out when each debt — and all of your utang — will be paid off.
+
+It is a standalone installable PWA in this folder. All data stays on your device in `localStorage`; there is no account, backend, or tracking.
+
+## Features
+
+- **Home dashboard** — total remaining balance, percent paid, monthly due, projected debt-free month, overdue alert, next due dates, and the debt closest to done.
+- **Utang list** — status chips (overdue, due today, due soon, upcoming, paid), progress, remaining balance, monthly due, per-debt payoff month and payments left. Filter by type or paid status.
+- **Add / edit utang** — five types, monthly installment or one-time payment, due date, notes. Forms validate as you go and guard unsaved changes.
+- **Record payments** — prefilled installment or full balance, quick amount chips, payment date, optional note, and a live “new balance after this payment” preview. Monthly due dates advance by the number of installments covered; full payment marks the utang paid off.
+- **Payment history** — view all payments per utang, delete a payment, and undo it from the toast. Deleting a utang and clearing all data can also be undone from the toast.
+- **Plan tab** — debt-free month and countdown, payoff order (soonest finish first), and a month-by-month payment forecast. Overdue utang is flagged and planned as a catch-up payment today.
+- **Payoff projections** — every active utang gets a payoff date and the latest one becomes your overall debt-free date.
+- **Privacy** — hide amounts on Home and Utang with the eye button or the Settings switch.
+- **Backup & restore** — export a JSON backup and import it on the same or another device. Invalid files show a clear inline error.
+- **Calendar reminders** — download a `.ics` with the next 12 due dates per active monthly utang (one for one-time utang), each with a 1-day reminder. Open it with your phone's calendar app.
+- **Installable & offline** — web app manifest, home-screen icons, and a service worker that precaches the production build after the first online load.
+- **Sample data** — load four sample utang to explore the app, then replace or clear it anytime.
+
+## Run locally
+
+Requires Node.js 20.19+ (or 22.12+) and npm.
+
+```bash
+cd utang-tracker
+npm install
+npm run dev
+```
+
+Open the URL printed by Vite (usually `http://localhost:5173`).
+
+### Production build
+
+```bash
+npm run build     # outputs the static site to dist/, including sw.js
+npm run preview   # serves dist/ locally, usually at http://localhost:4173
+```
+
+The production build uses relative paths, so `dist/` can be hosted at a domain root or a subpath on any static host.
+
+### Quality checks
+
+```bash
+npm run lint      # ESLint
+npm test          # 12 unit tests for dates, payments, projections, backups, and calendar export
+npm run icons     # regenerate PWA icons from scripts/generate-icons.mjs
+```
+
+## Install on your phone
+
+The app is a normal website until you add it to your home screen. Installation needs **HTTPS** (or `localhost`); the service worker is production-only, so use `npm run preview` or a deployed build, not `npm run dev`.
+
+- **Android (Chrome / Edge / Samsung Internet):** open the site, then menu **⋮ → Add to Home screen** or **Install app**.
+- **iPhone / iPad (Safari):** open the site, tap **Share → Add to Home Screen**.
+- **Desktop (Chrome / Edge):** use the install icon in the address bar, or the browser menu → **Install Utang Tracker**.
+
+There is no in-app install banner or custom install prompt; the browser's own install option and the instructions in **Settings → Use it like an app** are intentional.
+
+To try it on a physical phone, deploy `dist/` to any static HTTPS host (Netlify, Vercel, GitHub Pages, Cloudflare Pages, etc.). A plain `http://192.168.x.x` preview URL is not a secure context on most phones, so installing and offline caching will not work there.
+
+## Offline behavior
+
+After the first successful production load, the service worker (`dist/sw.js`, generated at build time by `vite.config.js`) precaches the HTML, CSS, JavaScript, fonts, manifest, and icons. It is network-first for page navigations and cache-first for static assets, so:
+
+- Reloading or opening the installed app without a connection still shows your utang and lets you add or record payments.
+- Changes are saved to local storage immediately and survive the offline session.
+- A new build gets a new cache name; the old cache is removed when the updated service worker activates.
+- The first visit still needs a connection so the app shell can be downloaded.
+
+## Data, privacy, and backups
+
+- All data lives in this browser under the `utang-tracker:v1` local storage key on this device.
+- Clearing site data / browser storage deletes your utang. **Export a backup first.**
+- **Settings → Backup & restore** exports `utang-tracker-backup-YYYY-MM-DD.json` with this shape:
+
+  ```json
+  {
+    "app": "utang-tracker",
+    "version": 1,
+    "exportedAt": "2026-12-21T00:00:00.000Z",
+    "debts": [],
+    "settings": { "hideAmounts": false }
+  }
+  ```
+
+- Import accepts a backup exported here, or a plain JSON array of debt objects. Entries with missing names, invalid amounts, or invalid due dates are skipped; if nothing valid remains, the app shows an error and keeps your current data.
+- Hiding amounts only masks the UI; it is not encryption. Anyone with access to the browser profile or an exported backup can read the values.
+- Calendar export only creates an `.ics` file for you to import. The app itself does not send push notifications or run in the background.
+
+## How due dates and projections work
+
+- Dates are stored as plain `YYYY-MM-DD` calendar dates and formatted locally, avoiding timezone shifts.
+- **Due states:** overdue (before today), today, soon (within 7 days), upcoming, or paid.
+- **Monthly installments:** recording a payment equal to at least one installment advances the next due date by the installments covered (for example, ₱3,000 on a ₱1,500 installment moves it two months). A final payment that clears the balance marks the utang paid. Payments smaller than one installment reduce the balance without moving the due date.
+- **Month-end anchors:** monthly due dates keep the day they were created with (e.g. the 31st), clamped to the last day of shorter months, then restored when a month has that day again.
+- **Payoff date:** calculated by spreading the remaining balance across the installment amount, starting from the next due date. If the utang is overdue, the plan assumes you catch up **today** and then pay on each monthly due date. One-time utang finishes on its due date (or today if overdue).
+- **Overall debt-free date:** the latest payoff date among active utang.
+- **Monthly forecast:** each simulated installment is placed in the calendar month of its planned payment date; overdue catch-up payments land in the current month.
+- The monthly due total includes recurring monthly installments only, not one-time balances.
+- These are planning estimates, not lender statements. They do not calculate interest, penalties, or fees automatically — update the remaining balance or installment if your lender's schedule changes.
+
+## Project structure
+
+```text
+utang-tracker/
+├─ public/
+│  ├─ favicon.svg
+│  ├─ manifest.webmanifest
+│  └─ icons/                    # 192, 512, maskable, apple-touch icons
+├─ scripts/generate-icons.mjs   # regenerates icons with sharp
+├─ src/
+│  ├─ main.jsx                  # React entry + production service-worker registration
+│  ├─ App.jsx                   # app state, persistence, modals, toasts, downloads
+│  ├─ styles.css                # design tokens, responsive layout, components
+│  ├─ components/               # modals, forms, navigation, toast, small UI pieces
+│  ├─ pages/                    # HomePage, DebtsPage, PlanPage
+│  └─ lib/                      # pure logic: dates, debts, storage, formatting, sample data, calendar
+├─ index.html
+└─ vite.config.js               # Vite build + build-time service worker generation
+```
+
+## Design and accessibility notes
+
+- Warm cream/forest/lime palette with Fraunces display type and Manrope UI type, bundled locally through `@fontsource-variable` so they work offline.
+- Native `<dialog>` modals: bottom sheets on phones, centered cards from 560px up, with focus handling, Escape support, and dirty-form “Keep editing / Discard” prompts.
+- Touch-friendly controls, visible focus styles, skip link, reduced-motion support, and layouts checked from 320px phones up to desktop.
+- Toast confirmations stay visible until dismissed and offer **Undo** for destructive actions.
+- Built following the repository's Modern Web Guidance notes for dialogs, forms, touch targets, persistent toasts, and installable web apps.

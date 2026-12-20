@@ -1,0 +1,469 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import BottomNav from './components/BottomNav.jsx'
+import ConfirmDialog from './components/ConfirmDialog.jsx'
+import DebtFormModal from './components/DebtFormModal.jsx'
+import DetailModal from './components/DetailModal.jsx'
+import PaymentModal from './components/PaymentModal.jsx'
+import SettingsModal from './components/SettingsModal.jsx'
+import Toast from './components/Toast.jsx'
+import TopBar from './components/TopBar.jsx'
+import DebtsPage from './pages/DebtsPage.jsx'
+import HomePage from './pages/HomePage.jsx'
+import PlanPage from './pages/PlanPage.jsx'
+import { buildDueDatesIcs } from './lib/calendar.js'
+import { formatLongDate, todayISO } from './lib/dates.js'
+import {
+  applyPayment,
+  buildForecast,
+  createDebt,
+  editDebt,
+  isPaid,
+  makeId,
+  reapplyPayment,
+  sortDebts,
+  summarizeDebts,
+  undoPayment,
+} from './lib/debts.js'
+import { formatMoney } from './lib/format.js'
+import { createSampleDebts } from './lib/sample.js'
+import {
+  createBackup,
+  loadState,
+  parseBackup,
+  saveState,
+} from './lib/storage.js'
+
+function downloadFile(filename, content, type) {
+  try {
+    const blob = new Blob([content], { type })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = filename
+    anchor.rel = 'noopener'
+    anchor.style.display = 'none'
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export default function App() {
+  const [store, setStore] = useState(() => loadState())
+  const [tab, setTab] = useState('home')
+  const [debtFilter, setDebtFilter] = useState('all')
+  const [modal, setModal] = useState(null)
+  const [confirm, setConfirm] = useState(null)
+  const [toast, setToast] = useState(null)
+  const [today, setToday] = useState(() => todayISO())
+  const mainRef = useRef(null)
+
+  useEffect(() => {
+    saveState(store)
+  }, [store])
+
+  useEffect(() => {
+    const refreshDate = () => {
+      const now = todayISO()
+      setToday((previous) => (previous === now ? previous : now))
+    }
+    const interval = window.setInterval(refreshDate, 60_000)
+    const onVisibility = () => {
+      if (!document.hidden) refreshDate()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
+
+  const hidden = store.settings.hideAmounts
+  const summary = useMemo(() => summarizeDebts(store.debts, today), [store.debts, today])
+  const sortedDebts = useMemo(() => sortDebts(store.debts, today), [store.debts, today])
+  const forecast = useMemo(() => buildForecast(store.debts, today), [store.debts, today])
+
+  const activeDebt = modal?.debtId
+    ? store.debts.find((debt) => debt.id === modal.debtId) ?? null
+    : null
+
+  const notify = (message, action = null) => {
+    setToast({ id: makeId('toast'), message, action })
+  }
+
+  const dismissToast = (id) => {
+    setToast((previous) => (previous && previous.id === id ? null : previous))
+  }
+
+  const closeModal = () => setModal(null)
+
+  const changeTab = (nextTab) => {
+    setTab(nextTab)
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })
+  }
+
+  const goToDebts = () => {
+    setDebtFilter('all')
+    changeTab('debts')
+  }
+
+  const openAdd = () => setModal({ type: 'form', debtId: null })
+  const openDetail = (id) => setModal({ type: 'detail', debtId: id })
+  const openPay = (id) => setModal({ type: 'payment', debtId: id })
+  const openEdit = (id) => setModal({ type: 'form', debtId: id })
+  const openSettings = () => setModal({ type: 'settings' })
+
+  const toggleHidden = () => {
+    setStore((previous) => ({
+      ...previous,
+      settings: { ...previous.settings, hideAmounts: !previous.settings.hideAmounts },
+    }))
+  }
+
+  function handleSaveDebt(input) {
+    if (modal?.debtId) {
+      const id = modal.debtId
+      setStore((previous) => ({
+        ...previous,
+        debts: previous.debts.map((debt) => (debt.id === id ? editDebt(debt, input) : debt)),
+      }))
+      setDebtFilter('all')
+      setModal(null)
+      notify(`Na-update ang "${input.name}".`)
+      return
+    }
+    const debt = createDebt(input)
+    setStore((previous) => ({ ...previous, debts: [...previous.debts, debt] }))
+    setDebtFilter('all')
+    setModal(null)
+    notify(`Na-add ang "${debt.name}".`)
+  }
+
+  function handlePaymentSubmit(input) {
+    const id = modal?.debtId
+    const target = store.debts.find((debt) => debt.id === id)
+    if (!target) return
+    let updated
+    try {
+      updated = applyPayment(target, input)
+    } catch (error) {
+      notify(error.message || 'Hindi ma-record ang payment.')
+      return
+    }
+    const payment = updated.payments[0]
+    const paymentId = payment.id
+    const willBePaid = isPaid(updated)
+    setStore((previous) => ({
+      ...previous,
+      debts: previous.debts.map((debt) => (debt.id === id ? updated : debt)),
+    }))
+    setModal(null)
+    notify(
+      willBePaid
+        ? `Bayad na nang buo ang "${updated.name}"! 🎉`
+        : `Na-record ang ${formatMoney(payment.amount)} sa "${updated.name}".`,
+      {
+        label: 'Undo',
+        run: () => {
+          setStore((previous) => ({
+            ...previous,
+            debts: previous.debts.map((debt) =>
+              debt.id === id ? undoPayment(debt, paymentId) : debt,
+            ),
+          }))
+          notify(`Na-undo ang payment sa "${updated.name}".`)
+        },
+      },
+    )
+  }
+
+  function handleDeleteDebt(id) {
+    const target = store.debts.find((debt) => debt.id === id)
+    if (!target) return
+    setConfirm({
+      id: makeId('confirm'),
+      title: `Delete "${target.name}"?`,
+      message:
+        'Mawawala rin ang payment history nito. Hindi ito maibabalik unless may backup ka.',
+      confirmLabel: 'Delete utang',
+      tone: 'danger',
+      onConfirm: () => {
+        const snapshot = target
+        setStore((previous) => ({
+          ...previous,
+          debts: previous.debts.filter((debt) => debt.id !== id),
+        }))
+        setModal(null)
+        notify(`Natanggal ang "${snapshot.name}".`, {
+          label: 'Undo',
+          run: () => {
+            setStore((previous) =>
+              previous.debts.some((debt) => debt.id === snapshot.id)
+                ? previous
+                : { ...previous, debts: [...previous.debts, snapshot] },
+            )
+            notify(`Naibalik ang "${snapshot.name}".`)
+          },
+        })
+      },
+    })
+  }
+
+  function handleDeletePayment(debtId, paymentId) {
+    const target = store.debts.find((debt) => debt.id === debtId)
+    const payment = target?.payments.find((entry) => entry.id === paymentId)
+    if (!target || !payment) return
+    setConfirm({
+      id: makeId('confirm'),
+      title: 'Delete this payment?',
+      message: `${formatMoney(payment.amount)} on ${formatLongDate(payment.date)} will be removed and added back to the remaining balance.`,
+      confirmLabel: 'Delete payment',
+      tone: 'danger',
+      onConfirm: () => {
+        setStore((previous) => ({
+          ...previous,
+          debts: previous.debts.map((debt) =>
+            debt.id === debtId ? undoPayment(debt, paymentId) : debt,
+          ),
+        }))
+        setModal(null)
+        notify(`Tinanggal ang ${formatMoney(payment.amount)} payment.`, {
+          label: 'Undo',
+          run: () => {
+            setStore((previous) => ({
+              ...previous,
+              debts: previous.debts.map((debt) =>
+                debt.id === debtId ? reapplyPayment(debt, payment) : debt,
+              ),
+            }))
+            notify('Naibalik ang payment.')
+          },
+        })
+      },
+    })
+  }
+
+  function loadSamples() {
+    const samples = createSampleDebts(today)
+    setStore((previous) => ({ ...previous, debts: samples }))
+    setDebtFilter('all')
+    setModal(null)
+    notify('Naka-load ang sample data. I-edit o palitan anytime.')
+  }
+
+  function handleLoadSample() {
+    if (store.debts.length === 0) {
+      loadSamples()
+      return
+    }
+    setConfirm({
+      id: makeId('confirm'),
+      title: 'Replace with sample data?',
+      message:
+        'Papalitan ang lahat ng utang sa device na ito ng sample data. Mag-export muna ng backup kung kailangan mo ang lumang data.',
+      confirmLabel: 'Replace with samples',
+      tone: 'danger',
+      onConfirm: loadSamples,
+    })
+  }
+
+  function handleClearAll() {
+    if (store.debts.length === 0) return
+    const snapshot = store.debts
+    setConfirm({
+      id: makeId('confirm'),
+      title: 'Clear all data?',
+      message:
+        'Mabubura lahat ng utang at payment history sa device na ito. Hindi na ito maibabalik.',
+      confirmLabel: 'Clear everything',
+      tone: 'danger',
+      onConfirm: () => {
+        setStore((previous) => ({ ...previous, debts: [] }))
+        setDebtFilter('all')
+        setModal(null)
+        notify('Nabura lahat ng utang.', {
+          label: 'Undo',
+          run: () => {
+            setStore((previous) =>
+              previous.debts.length > 0 ? previous : { ...previous, debts: snapshot },
+            )
+            notify('Naibalik ang mga utang.')
+          },
+        })
+      },
+    })
+  }
+
+  function exportBackup() {
+    const filename = `utang-tracker-backup-${today}.json`
+    const ok = downloadFile(filename, createBackup(store), 'application/json')
+    return { ok, filename }
+  }
+
+  function exportCalendar() {
+    const { content, eventCount } = buildDueDatesIcs(store.debts, today)
+    if (eventCount === 0) return { ok: false, filename: '', eventCount: 0 }
+    const filename = `utang-due-dates-${today}.ics`
+    const ok = downloadFile(filename, content, 'text/calendar;charset=utf-8')
+    return { ok, filename, eventCount }
+  }
+
+  function handleCalendarFromPlan() {
+    const result = exportCalendar()
+    if (result.ok) {
+      notify(
+        `Na-download ang ${result.filename} (${result.eventCount} due dates). Buksan ang file para idagdag sa calendar.`,
+      )
+    } else {
+      notify('Hindi ma-export ang calendar file ngayon. Subukan ulit.')
+    }
+  }
+
+  async function importBackup(file) {
+    if (file.size > 5_000_000) {
+      throw new Error('Masyadong malaki ang backup file (max 5 MB).')
+    }
+    const text = await file.text()
+    const parsed = parseBackup(text)
+    setStore((previous) => ({
+      ...previous,
+      debts: parsed.debts,
+      settings: parsed.settings,
+    }))
+    setDebtFilter('all')
+    setModal(null)
+    const skipped = parsed.skipped > 0 ? ` (${parsed.skipped} invalid entry skipped)` : ''
+    notify(`Na-import ang ${parsed.debts.length} utang${skipped}.`)
+    return parsed
+  }
+
+  function focusMain(event) {
+    event.preventDefault()
+    mainRef.current?.focus()
+  }
+
+  return (
+    <>
+      <a className="skip-link" href="#main-content" onClick={focusMain}>
+        Skip to content
+      </a>
+
+      <div className="app" id="app-shell">
+        <TopBar onOpenSettings={openSettings} />
+
+        <main id="main-content" ref={mainRef} tabIndex={-1} className="app-main">
+          {tab === 'home' && (
+            <HomePage
+              key="home"
+              debts={store.debts}
+              summary={summary}
+              today={today}
+              hidden={hidden}
+              onToggleHidden={toggleHidden}
+              onAdd={openAdd}
+              onOpenDebt={openDetail}
+              onPay={openPay}
+              onGoToDebts={goToDebts}
+              onGoToPlan={() => changeTab('plan')}
+              onLoadSample={handleLoadSample}
+            />
+          )}
+          {tab === 'debts' && (
+            <DebtsPage
+              key="debts"
+              debts={store.debts}
+              sortedDebts={sortedDebts}
+              summary={summary}
+              today={today}
+              hidden={hidden}
+              filter={debtFilter}
+              onFilterChange={setDebtFilter}
+              onAdd={openAdd}
+              onOpenDebt={openDetail}
+              onPay={openPay}
+              onLoadSample={handleLoadSample}
+            />
+          )}
+          {tab === 'plan' && (
+            <PlanPage
+              key="plan"
+              debts={store.debts}
+              summary={summary}
+              forecast={forecast}
+              today={today}
+              hidden={hidden}
+              onAdd={openAdd}
+              onOpenDebt={openDetail}
+              onPay={openPay}
+              onExportCalendar={handleCalendarFromPlan}
+            />
+          )}
+        </main>
+
+        <BottomNav tab={tab} onChange={changeTab} />
+      </div>
+
+      {modal?.type === 'form' && (!modal.debtId || activeDebt) && (
+        <DebtFormModal
+          key={modal.debtId ?? 'new-utang'}
+          debt={modal.debtId ? activeDebt : null}
+          today={today}
+          onClose={closeModal}
+          onSave={handleSaveDebt}
+        />
+      )}
+      {modal?.type === 'payment' && activeDebt && (
+        <PaymentModal
+          key={`pay-${activeDebt.id}`}
+          debt={activeDebt}
+          today={today}
+          onClose={closeModal}
+          onSubmit={handlePaymentSubmit}
+        />
+      )}
+      {modal?.type === 'detail' && activeDebt && (
+        <DetailModal
+          key={`detail-${activeDebt.id}`}
+          debt={activeDebt}
+          today={today}
+          onClose={closeModal}
+          onEdit={openEdit}
+          onPay={openPay}
+          onDeleteDebt={handleDeleteDebt}
+          onDeletePayment={handleDeletePayment}
+        />
+      )}
+      {modal?.type === 'settings' && (
+        <SettingsModal
+          hidden={hidden}
+          hasDebts={store.debts.length > 0}
+          hasActive={summary.activeCount > 0}
+          onClose={closeModal}
+          onToggleHidden={toggleHidden}
+          onExportBackup={exportBackup}
+          onImportBackup={importBackup}
+          onLoadSample={handleLoadSample}
+          onClearAll={handleClearAll}
+          onExportCalendar={exportCalendar}
+        />
+      )}
+      {confirm && (
+        <ConfirmDialog
+          key={confirm.id}
+          title={confirm.title}
+          message={confirm.message}
+          confirmLabel={confirm.confirmLabel}
+          tone={confirm.tone}
+          onConfirm={confirm.onConfirm}
+          onClose={() => setConfirm(null)}
+        />
+      )}
+      {toast && <Toast key={toast.id} toast={toast} onDismiss={dismissToast} />}
+    </>
+  )
+}
