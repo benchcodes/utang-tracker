@@ -4,6 +4,8 @@ A mobile-first, offline-capable utang tracker for **SPayLater, Sloan, personal u
 
 It is a standalone installable PWA in this folder. All data stays on your device in `localStorage`; there is no account, backend, or tracking.
 
+**Live app:** https://benchcodes.github.io/utang-tracker/ — open it on your phone and add it to your home screen.
+
 ## Features
 
 - **Home dashboard** — total remaining balance, percent paid, monthly due, projected debt-free month, overdue alert, next due dates, and the debt closest to done.
@@ -50,7 +52,7 @@ npm run icons     # regenerate PWA icons from scripts/generate-icons.mjs
 
 ## Install on your phone
 
-The app is a normal website until you add it to your home screen. Installation needs **HTTPS** (or `localhost`); the service worker is production-only, so use `npm run preview` or a deployed build, not `npm run dev`.
+Open **https://benchcodes.github.io/utang-tracker/** on your phone, then add it to your home screen. The app is a normal website until you add it to your home screen. Installation needs **HTTPS** (or `localhost`); the service worker is production-only, so use the live site or `npm run preview`, not `npm run dev`.
 
 - **Android (Chrome / Edge / Samsung Internet):** open the site, then menu **⋮ → Add to Home screen** or **Install app**.
 - **iPhone / iPad (Safari):** open the site, tap **Share → Add to Home Screen**.
@@ -58,7 +60,11 @@ The app is a normal website until you add it to your home screen. Installation n
 
 There is no in-app install banner or custom install prompt; the browser's own install option and the instructions in **Settings → Use it like an app** are intentional.
 
-To try it on a physical phone, deploy `dist/` to any static HTTPS host (Netlify, Vercel, GitHub Pages, Cloudflare Pages, etc.). A plain `http://192.168.x.x` preview URL is not a secure context on most phones, so installing and offline caching will not work there.
+To try local changes on a physical phone, deploy `dist/` to any static HTTPS host. A plain `http://192.168.x.x` preview URL is not a secure context on most phones, so installing and offline caching will not work there.
+
+### Automatic deployment
+
+Pushes to `main` deploy the app to GitHub Pages through `.github/workflows/deploy.yml`. The workflow installs dependencies, runs lint and unit tests, builds `dist/`, and publishes it to https://benchcodes.github.io/utang-tracker/. You can also run it manually from the repository's **Actions** tab (`workflow_dispatch`).
 
 ## Offline behavior
 
@@ -105,6 +111,7 @@ After the first successful production load, the service worker (`dist/sw.js`, ge
 
 ```text
 utang-tracker/
+├─ .github/workflows/deploy.yml  # lint, test, build, deploy to GitHub Pages
 ├─ public/
 │  ├─ favicon.svg
 │  ├─ manifest.webmanifest
