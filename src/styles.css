@@ -549,7 +549,7 @@ dd {
   bottom: 0;
   z-index: 40;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   width: 100%;
   max-width: 480px;
@@ -659,7 +659,8 @@ dd {
   color: var(--muted);
 }
 
-.debts-head .add-button {
+.debts-head .add-button,
+.recv-head .add-button {
   align-self: flex-start;
   margin-top: 14px;
 }
@@ -978,6 +979,11 @@ dd {
   color: var(--upcoming-ink);
 }
 
+.status-open {
+  background: var(--control-muted-bg);
+  color: var(--ink-soft);
+}
+
 .status-paid {
   background: var(--paid-soft);
   color: var(--paid-ink);
@@ -1288,7 +1294,7 @@ dd {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #a9c4b4;
+  color: #c7d9cd;
 }
 
 .hero-stat-value {
@@ -1306,7 +1312,7 @@ dd {
   margin-top: 2px;
   font-size: 11.5px;
   line-height: 1.4;
-  color: #a9c4b4;
+  color: #c7d9cd;
 }
 
 .alert-strip {
@@ -1818,6 +1824,44 @@ dd {
   min-height: 44px;
   padding-inline: 12px;
   font-size: 13px;
+}
+
+/* ==========================================================================
+   May utang sa akin (receivables) page
+   ========================================================================== */
+
+.recv-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.recv-hero .hero-orb {
+  right: auto;
+  left: -80px;
+}
+
+.recv-notes {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 /* ==========================================================================
@@ -3433,6 +3477,16 @@ input[type='date']::-webkit-date-and-time-value {
 @media (max-width: 359px) {
   .greeting {
     font-size: 26px;
+  }
+
+  .bottom-nav {
+    gap: 2px;
+    padding-inline: 8px;
+  }
+
+  .nav-item {
+    padding-inline: 4px;
+    font-size: 11px;
   }
 
   .update-bar-icon {

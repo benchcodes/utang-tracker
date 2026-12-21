@@ -4,12 +4,16 @@ import ConfirmDialog from './components/ConfirmDialog.jsx'
 import DebtFormModal from './components/DebtFormModal.jsx'
 import DetailModal from './components/DetailModal.jsx'
 import PaymentModal from './components/PaymentModal.jsx'
+import ReceivableDetailModal from './components/ReceivableDetailModal.jsx'
+import ReceivableFormModal from './components/ReceivableFormModal.jsx'
+import ReceivablePaymentModal from './components/ReceivablePaymentModal.jsx'
 import SettingsModal from './components/SettingsModal.jsx'
 import Toast from './components/Toast.jsx'
 import TopBar from './components/TopBar.jsx'
 import DebtsPage from './pages/DebtsPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import PlanPage from './pages/PlanPage.jsx'
+import ReceivablesPage from './pages/ReceivablesPage.jsx'
 import { buildDueDatesIcs } from './lib/calendar.js'
 import { formatLongDate, todayISO } from './lib/dates.js'
 import {
@@ -26,6 +30,17 @@ import {
 } from './lib/debts.js'
 import { formatMoney } from './lib/format.js'
 import { applyServiceWorkerUpdate, UPDATE_READY_EVENT } from './lib/pwa.js'
+import {
+  createReceivable,
+  createSampleReceivables,
+  editReceivable,
+  isReceivableSettled,
+  reapplyReceivablePayment,
+  recordReceivablePayment,
+  sortReceivables,
+  summarizeReceivables,
+  undoReceivablePayment,
+} from './lib/receivables.js'
 import { createSampleDebts } from './lib/sample.js'
 import {
   createBackup,
@@ -135,9 +150,17 @@ export default function App() {
   const summary = useMemo(() => summarizeDebts(store.debts, today), [store.debts, today])
   const sortedDebts = useMemo(() => sortDebts(store.debts, today), [store.debts, today])
   const forecast = useMemo(() => buildForecast(store.debts, today), [store.debts, today])
+  const receivablesSummary = useMemo(
+    () => summarizeReceivables(store.receivables, today),
+    [store.receivables, today],
+  )
+  const sortedReceivables = useMemo(() => sortReceivables(store.receivables), [store.receivables])
 
   const activeDebt = modal?.debtId
     ? store.debts.find((debt) => debt.id === modal.debtId) ?? null
+    : null
+  const activeReceivable = modal?.receivableId
+    ? store.receivables.find((receivable) => receivable.id === modal.receivableId) ?? null
     : null
 
   const notify = (message, action = null) => {
@@ -165,6 +188,10 @@ export default function App() {
   const openDetail = (id) => setModal({ type: 'detail', debtId: id })
   const openPay = (id) => setModal({ type: 'payment', debtId: id })
   const openEdit = (id) => setModal({ type: 'form', debtId: id })
+  const openAddReceivable = () => setModal({ type: 'recv-form', receivableId: null })
+  const openReceivableDetail = (id) => setModal({ type: 'recv-detail', receivableId: id })
+  const openReceivablePay = (id) => setModal({ type: 'recv-payment', receivableId: id })
+  const openReceivableEdit = (id) => setModal({ type: 'recv-form', receivableId: id })
   const openSettings = () => setModal({ type: 'settings' })
 
   const toggleHidden = () => {
@@ -297,16 +324,153 @@ export default function App() {
     })
   }
 
+  function handleSaveReceivable(input) {
+    if (modal?.receivableId) {
+      const id = modal.receivableId
+      setStore((previous) => ({
+        ...previous,
+        receivables: previous.receivables.map((receivable) =>
+          receivable.id === id ? editReceivable(receivable, input) : receivable,
+        ),
+      }))
+      setModal(null)
+      notify(`Na-update ang "${input.name}".`)
+      return
+    }
+    const receivable = createReceivable(input)
+    setStore((previous) => ({
+      ...previous,
+      receivables: [...previous.receivables, receivable],
+    }))
+    setModal(null)
+    notify(`Na-add ang "${receivable.name}" sa listahan.`)
+  }
+
+  function handleReceivablePaymentSubmit(input) {
+    const id = modal?.receivableId
+    const target = store.receivables.find((receivable) => receivable.id === id)
+    if (!target) return
+    let updated
+    try {
+      updated = recordReceivablePayment(target, input)
+    } catch (error) {
+      notify(error.message || 'Hindi ma-record ang payment.')
+      return
+    }
+    const payment = updated.payments[0]
+    const paymentId = payment.id
+    const willSettle = isReceivableSettled(updated)
+    setStore((previous) => ({
+      ...previous,
+      receivables: previous.receivables.map((receivable) =>
+        receivable.id === id ? updated : receivable,
+      ),
+    }))
+    setModal(null)
+    notify(
+      willSettle
+        ? `Kumpleto na ang ${formatMoney(payment.amount)} mula kay ${updated.name}! 🎉`
+        : `Na-record ang ${formatMoney(payment.amount)} mula kay ${updated.name}.`,
+      {
+        label: 'Undo',
+        run: () => {
+          setStore((previous) => ({
+            ...previous,
+            receivables: previous.receivables.map((receivable) =>
+              receivable.id === id ? undoReceivablePayment(receivable, paymentId) : receivable,
+            ),
+          }))
+          notify(`Na-undo ang payment mula kay ${updated.name}.`)
+        },
+      },
+    )
+  }
+
+  function handleDeleteReceivable(id) {
+    const target = store.receivables.find((receivable) => receivable.id === id)
+    if (!target) return
+    setConfirm({
+      id: makeId('confirm'),
+      title: `Delete "${target.name}"?`,
+      message:
+        'Mawawala rin ang payment history nito. Hindi ito maibabalik unless may backup ka.',
+      confirmLabel: 'Delete entry',
+      tone: 'danger',
+      onConfirm: () => {
+        const snapshot = target
+        setStore((previous) => ({
+          ...previous,
+          receivables: previous.receivables.filter((receivable) => receivable.id !== id),
+        }))
+        setModal(null)
+        notify(`Natanggal ang "${snapshot.name}" sa listahan.`, {
+          label: 'Undo',
+          run: () => {
+            setStore((previous) =>
+              previous.receivables.some((receivable) => receivable.id === snapshot.id)
+                ? previous
+                : { ...previous, receivables: [...previous.receivables, snapshot] },
+            )
+            notify(`Naibalik ang "${snapshot.name}".`)
+          },
+        })
+      },
+    })
+  }
+
+  function handleDeleteReceivablePayment(receivableId, paymentId) {
+    const target = store.receivables.find((receivable) => receivable.id === receivableId)
+    const payment = target?.payments.find((entry) => entry.id === paymentId)
+    if (!target || !payment) return
+    setConfirm({
+      id: makeId('confirm'),
+      title: 'Delete this payment?',
+      message: `${formatMoney(payment.amount)} received on ${formatLongDate(payment.date)} will be removed and added back to the remaining balance.`,
+      confirmLabel: 'Delete payment',
+      tone: 'danger',
+      onConfirm: () => {
+        setStore((previous) => ({
+          ...previous,
+          receivables: previous.receivables.map((receivable) =>
+            receivable.id === receivableId
+              ? undoReceivablePayment(receivable, paymentId)
+              : receivable,
+          ),
+        }))
+        setModal(null)
+        notify(`Tinanggal ang ${formatMoney(payment.amount)} payment.`, {
+          label: 'Undo',
+          run: () => {
+            setStore((previous) => ({
+              ...previous,
+              receivables: previous.receivables.map((receivable) =>
+                receivable.id === receivableId
+                  ? reapplyReceivablePayment(receivable, payment)
+                  : receivable,
+              ),
+            }))
+            notify('Naibalik ang payment.')
+          },
+        })
+      },
+    })
+  }
+
   function loadSamples() {
     const samples = createSampleDebts(today)
-    setStore((previous) => ({ ...previous, debts: samples }))
+    const sampleReceivables = createSampleReceivables(today)
+    setStore((previous) => ({
+      ...previous,
+      debts: samples,
+      receivables: sampleReceivables,
+    }))
     setDebtFilter('all')
     setModal(null)
-    notify('Naka-load ang sample data. I-edit o palitan anytime.')
+    notify('Naka-load ang sample utang at may utang sa akin. I-edit o palitan anytime.')
   }
 
   function handleLoadSample() {
-    if (store.debts.length === 0) {
+    if (store.debts.length === 0 && store.receivables.length === 0) {
       loadSamples()
       return
     }
@@ -314,7 +478,7 @@ export default function App() {
       id: makeId('confirm'),
       title: 'Replace with sample data?',
       message:
-        'Papalitan ang lahat ng utang sa device na ito ng sample data. Mag-export muna ng backup kung kailangan mo ang lumang data.',
+        'Papalitan ang lahat ng utang at may utang sa akin sa device na ito ng sample data. Mag-export muna ng backup kung kailangan mo ang lumang data.',
       confirmLabel: 'Replace with samples',
       tone: 'danger',
       onConfirm: loadSamples,
@@ -322,26 +486,28 @@ export default function App() {
   }
 
   function handleClearAll() {
-    if (store.debts.length === 0) return
-    const snapshot = store.debts
+    if (store.debts.length === 0 && store.receivables.length === 0) return
+    const snapshot = { debts: store.debts, receivables: store.receivables }
     setConfirm({
       id: makeId('confirm'),
       title: 'Clear all data?',
       message:
-        'Mabubura lahat ng utang at payment history sa device na ito. Hindi na ito maibabalik.',
+        'Mabubura lahat ng utang, may utang sa akin, at payment history sa device na ito. Hindi na ito maibabalik.',
       confirmLabel: 'Clear everything',
       tone: 'danger',
       onConfirm: () => {
-        setStore((previous) => ({ ...previous, debts: [] }))
+        setStore((previous) => ({ ...previous, debts: [], receivables: [] }))
         setDebtFilter('all')
         setModal(null)
-        notify('Nabura lahat ng utang.', {
+        notify('Nabura lahat ng data.', {
           label: 'Undo',
           run: () => {
             setStore((previous) =>
-              previous.debts.length > 0 ? previous : { ...previous, debts: snapshot },
+              previous.debts.length > 0 || previous.receivables.length > 0
+                ? previous
+                : { ...previous, ...snapshot },
             )
-            notify('Naibalik ang mga utang.')
+            notify('Naibalik ang data.')
           },
         })
       },
@@ -382,12 +548,15 @@ export default function App() {
     setStore((previous) => ({
       ...previous,
       debts: parsed.debts,
+      receivables: parsed.receivables,
       settings: parsed.settings,
     }))
     setDebtFilter('all')
     setModal(null)
     const skipped = parsed.skipped > 0 ? ` (${parsed.skipped} invalid entry skipped)` : ''
-    notify(`Na-import ang ${parsed.debts.length} utang${skipped}.`)
+    notify(
+      `Na-import ang ${parsed.debts.length} utang at ${parsed.receivables.length} sa may utang sa akin${skipped}.`,
+    )
     return parsed
   }
 
@@ -443,6 +612,20 @@ export default function App() {
               onLoadSample={handleLoadSample}
             />
           )}
+          {tab === 'receivables' && (
+            <ReceivablesPage
+              key="receivables"
+              receivables={store.receivables}
+              sortedReceivables={sortedReceivables}
+              summary={receivablesSummary}
+              today={today}
+              hidden={hidden}
+              onAdd={openAddReceivable}
+              onOpenReceivable={openReceivableDetail}
+              onPay={openReceivablePay}
+              onLoadSample={handleLoadSample}
+            />
+          )}
           {tab === 'plan' && (
             <PlanPage
               key="plan"
@@ -492,10 +675,39 @@ export default function App() {
           onDeletePayment={handleDeletePayment}
         />
       )}
+      {modal?.type === 'recv-form' && (!modal.receivableId || activeReceivable) && (
+        <ReceivableFormModal
+          key={modal.receivableId ?? 'new-receivable'}
+          receivable={modal.receivableId ? activeReceivable : null}
+          onClose={closeModal}
+          onSave={handleSaveReceivable}
+        />
+      )}
+      {modal?.type === 'recv-payment' && activeReceivable && !isReceivableSettled(activeReceivable) && (
+        <ReceivablePaymentModal
+          key={`recv-pay-${activeReceivable.id}`}
+          receivable={activeReceivable}
+          today={today}
+          onClose={closeModal}
+          onSubmit={handleReceivablePaymentSubmit}
+        />
+      )}
+      {modal?.type === 'recv-detail' && activeReceivable && (
+        <ReceivableDetailModal
+          key={`recv-detail-${activeReceivable.id}`}
+          receivable={activeReceivable}
+          today={today}
+          onClose={closeModal}
+          onEdit={openReceivableEdit}
+          onPay={openReceivablePay}
+          onDeleteReceivable={handleDeleteReceivable}
+          onDeletePayment={handleDeleteReceivablePayment}
+        />
+      )}
       {modal?.type === 'settings' && (
         <SettingsModal
           hidden={hidden}
-          hasDebts={store.debts.length > 0}
+          hasData={store.debts.length > 0 || store.receivables.length > 0}
           hasActive={summary.activeCount > 0}
           theme={theme}
           systemDark={systemDark}

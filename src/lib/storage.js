@@ -1,9 +1,10 @@
 import { normalizeDebts } from './debts.js'
+import { normalizeReceivables } from './receivables.js'
 
 export const STORAGE_KEY = 'utang-tracker:v1'
 
 export function createDefaultState() {
-  return { debts: [], settings: { hideAmounts: false } }
+  return { debts: [], receivables: [], settings: { hideAmounts: false } }
 }
 
 export function normalizeState(raw) {
@@ -11,6 +12,7 @@ export function normalizeState(raw) {
   if (!raw || typeof raw !== 'object') return fallback
   return {
     debts: normalizeDebts(raw.debts),
+    receivables: normalizeReceivables(raw.receivables),
     settings: {
       hideAmounts: Boolean(raw.settings?.hideAmounts),
     },
@@ -40,9 +42,10 @@ export function createBackup(state) {
   return JSON.stringify(
     {
       app: 'utang-tracker',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       debts: state.debts,
+      receivables: state.receivables ?? [],
       settings: state.settings,
     },
     null,
@@ -51,8 +54,10 @@ export function createBackup(state) {
 }
 
 /**
- * Accepts a backup created by this app (or a plain array of debts) and returns
- * normalized state. Throws a helpful error when the file is not a backup.
+ * Accepts a backup created by this app (including v1 backups without
+ * receivables), a plain array of debts, or an object with receivables only.
+ * Returns normalized state. Throws a helpful error when the file is not a
+ * backup.
  */
 export function parseBackup(text) {
   let parsed
@@ -62,21 +67,33 @@ export function parseBackup(text) {
     throw new Error('Hindi mabasa ang file. Siguraduhing JSON backup ito.')
   }
 
-  const rawDebts = Array.isArray(parsed) ? parsed : parsed?.debts
-  if (!Array.isArray(rawDebts)) {
-    throw new Error('Hindi ito backup ng Utang Tracker. Hanapin ang JSON file na na-export dito.')
+  let rawDebts
+  let rawReceivables
+  if (Array.isArray(parsed)) {
+    rawDebts = parsed
+    rawReceivables = []
+  } else {
+    const hasDebts = Array.isArray(parsed?.debts)
+    const hasReceivables = Array.isArray(parsed?.receivables)
+    if (!hasDebts && !hasReceivables) {
+      throw new Error('Hindi ito backup ng Utang Tracker. Hanapin ang JSON file na na-export dito.')
+    }
+    rawDebts = hasDebts ? parsed.debts : []
+    rawReceivables = hasReceivables ? parsed.receivables : []
   }
 
   const debts = normalizeDebts(rawDebts)
-  if (rawDebts.length > 0 && debts.length === 0) {
-    throw new Error('Walang valid na utang sa backup file na ito.')
+  const receivables = normalizeReceivables(rawReceivables)
+  if (rawDebts.length + rawReceivables.length > 0 && debts.length + receivables.length === 0) {
+    throw new Error('Walang valid na utang o may utang sa akin sa backup file na ito.')
   }
 
   return {
     debts,
+    receivables,
     settings: {
       hideAmounts: Boolean(parsed?.settings?.hideAmounts),
     },
-    skipped: rawDebts.length - debts.length,
+    skipped: rawDebts.length - debts.length + (rawReceivables.length - receivables.length),
   }
 }

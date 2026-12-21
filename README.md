@@ -1,6 +1,6 @@
 # Utang Tracker
 
-A mobile-first, offline-capable utang tracker for **SPayLater, Sloan, personal utang, credit cards, and other bills**. See what is due, log payments, and find out when each debt — and all of your utang — will be paid off.
+A mobile-first, offline-capable utang tracker for **SPayLater, Sloan, personal utang, credit cards, and other bills** — plus a list of **may utang sa akin** (people who owe you). See what is due, log payments, and find out when each debt — and all of your utang — will be paid off.
 
 It is a standalone installable PWA in this folder. All data stays on your device in `localStorage`; there is no account, backend, or tracking.
 
@@ -10,18 +10,21 @@ It is a standalone installable PWA in this folder. All data stays on your device
 
 - **Home dashboard** — total remaining balance, percent paid, monthly due, projected debt-free month, overdue alert, next due dates, and the debt closest to done.
 - **Utang list** — status chips (overdue, due today, due soon, upcoming, paid), progress, remaining balance, monthly due, per-debt payoff month and payments left. Filter by type or paid status.
+- **Sa Akin list** — a separate list of people who owe you, with initials avatars, remaining balance out of the total, collected progress, optional due date, notes, and status chips (overdue, due today/soon, walang due, bayad na). Filter by **May balanse**, **Bayad na**, or **Lahat**, with a summary of total remaining, total collected, people with a balance, and overdue amounts. Receivables stay separate from the utang payoff plan.
 - **Add / edit utang** — five types, monthly installment or one-time payment, due date, notes. Forms validate as you go and guard unsaved changes.
+- **Add / edit may utang sa akin** — name, total amount, remaining balance (starts synced to the total until you edit it), optional due date, and notes. Validation catches missing names, non-positive totals, and remaining balances above the total; unsaved edits are guarded before closing.
 - **Record payments** — prefilled installment or full balance, quick amount chips, payment date, optional note, and a live “new balance after this payment” preview. Monthly due dates advance by the number of installments covered; full payment marks the utang paid off.
-- **Payment history** — view all payments per utang, delete a payment, and undo it from the toast. Deleting a utang and clearing all data can also be undone from the toast.
+- **Record payments from may utang sa akin** — prefilled full remaining balance, **Half balance** and **Full balance** quick chips, payment date (today or earlier), optional note, and a live preview of the new balance. Partial payments keep the entry open; a full payment marks it **Bayad na**. Overpayments and future dates are blocked.
+- **Payment history** — view all payments per utang or per person, with date and note, delete a payment (its amount goes back to the remaining balance), and undo it from the toast. Deleting an entry and clearing all data can also be undone from the toast.
 - **Plan tab** — debt-free month and countdown, payoff order (soonest finish first), and a month-by-month payment forecast. Overdue utang is flagged and planned as a catch-up payment today.
 - **Payoff projections** — every active utang gets a payoff date and the latest one becomes your overall debt-free date.
 - **Dark mode** — follows your device by default, or force **System / Light / Dark** in Settings. Your choice is applied before first paint (no theme flash), stays in sync across open tabs, and updates the browser `theme-color` to match.
-- **Privacy** — hide amounts on Home and Utang with the eye button or the Settings switch.
-- **Backup & restore** — export a JSON backup and import it on the same or another device. Invalid files show a clear inline error.
+- **Privacy** — hide amounts on Home, Utang, and Sa Akin with the eye button or the Settings switch. Free-text notes are not masked, so avoid writing amounts there if you share your screen.
+- **Backup & restore** — export a JSON backup of your utang, may utang sa akin, and payment history, then import it on the same or another device. Invalid files show a clear inline error.
 - **Calendar reminders** — download a `.ics` with the next 12 due dates per active monthly utang (one for one-time utang), each with a 1-day reminder. Open it with your phone's calendar app.
 - **Installable & offline** — web app manifest, home-screen icons, and a service worker that precaches the production build after the first online load.
 - **Update button** — when a new build has been downloaded and is waiting, a “May bagong version. Refresh para ma-update.” bar appears at the top with a **Refresh** button. Tap it to activate the update and reload; dismiss it for the current session if you are busy (a newer update brings it back). First installs never show the bar.
-- **Sample data** — load four sample utang to explore the app, then replace or clear it anytime.
+- **Sample data** — load four sample utang and four sample people who owe you to explore the app, then replace or clear both lists anytime.
 
 ## Run locally
 
@@ -48,7 +51,7 @@ The production build uses relative paths, so `dist/` can be hosted at a domain r
 
 ```bash
 npm run lint      # ESLint
-npm test          # 16 unit tests for dates, payments, projections, backups, calendar export, and theme preference
+npm test          # 22 unit tests for dates, payments, projections, backups, receivables, calendar export, and theme preference
 npm run icons     # regenerate PWA icons from scripts/generate-icons.mjs
 ```
 
@@ -72,7 +75,7 @@ Pushes to `main` deploy the app to GitHub Pages through `.github/workflows/deplo
 
 After the first successful production load, the service worker (`dist/sw.js`, generated at build time by `vite.config.js`) precaches the HTML, CSS, JavaScript, fonts, manifest, and icons. It is network-first for page navigations and cache-first for static assets, so:
 
-- Reloading or opening the installed app without a connection still shows your utang and lets you add or record payments.
+- Reloading or opening the installed app without a connection still shows your utang, may utang sa akin, and payment history, and lets you add entries or record payments.
 - Changes are saved to local storage immediately and survive the offline session.
 - A new build gets a new cache name; the old cache is removed when the updated service worker activates.
 - The first visit still needs a connection so the app shell can be downloaded.
@@ -97,15 +100,17 @@ The generated service worker never activates a new version behind your back:
   ```json
   {
     "app": "utang-tracker",
-    "version": 1,
+    "version": 2,
     "exportedAt": "2026-12-21T00:00:00.000Z",
     "debts": [],
+    "receivables": [],
     "settings": { "hideAmounts": false }
   }
   ```
 
-- Import accepts a backup exported here, or a plain JSON array of debt objects. Entries with missing names, invalid amounts, or invalid due dates are skipped; if nothing valid remains, the app shows an error and keeps your current data.
-- Hiding amounts only masks the UI; it is not encryption. Anyone with access to the browser profile or an exported backup can read the values.
+- `receivables` holds the Sa Akin list, including each person's payment history.
+- Import accepts a current v2 backup, an older v1 backup (its utang load and Sa Akin starts empty), a plain JSON array of debt objects, or an object with only a `receivables` array. Entries with missing names, invalid amounts, or invalid due dates are skipped; if nothing valid remains, the app shows an error and keeps your current data. Import replaces both lists with the contents of the file.
+- Hiding amounts only masks the UI; it is not encryption, and notes are not masked. Anyone with access to the browser profile or an exported backup can read the values.
 - Calendar export only creates an `.ics` file for you to import. The app itself does not send push notifications or run in the background.
 
 ## How due dates and projections work
@@ -115,6 +120,8 @@ The generated service worker never activates a new version behind your back:
 - **Monthly installments:** recording a payment equal to at least one installment advances the next due date by the installments covered (for example, ₱3,000 on a ₱1,500 installment moves it two months). A final payment that clears the balance marks the utang paid. Payments smaller than one installment reduce the balance without moving the due date.
 - **Month-end anchors:** monthly due dates keep the day they were created with (e.g. the 31st), clamped to the last day of shorter months, then restored when a month has that day again.
 - **Payoff date:** calculated by spreading the remaining balance across the installment amount, starting from the next due date. If the utang is overdue, the plan assumes you catch up **today** and then pay on each monthly due date. One-time utang finishes on its due date (or today if overdue).
+- **Sa Akin due states:** an entry can have no due date (**Walang due**), or a plain `YYYY-MM-DD` due date that shows overdue, today, or soon. Payment dates default to today and cannot be in the future; recording a payment reduces the remaining balance, and deleting a payment or undoing it adds the amount back.
+- **Receivables are separate from utang:** the Home dashboard, debt-free date, and Plan tab forecast only count utang; Sa Akin has its own summary and filters.
 - **Overall debt-free date:** the latest payoff date among active utang.
 - **Monthly forecast:** each simulated installment is placed in the calendar month of its planned payment date; overdue catch-up payments land in the current month.
 - The monthly due total includes recurring monthly installments only, not one-time balances.
@@ -134,9 +141,9 @@ utang-tracker/
 │  ├─ main.jsx                  # React entry + production service-worker registration
 │  ├─ App.jsx                   # app state, persistence, theme, update notice, modals, toasts, downloads
 │  ├─ styles.css                # light/dark design tokens, responsive layout, components
-│  ├─ components/               # modals, forms, navigation, top bar, toast, small UI pieces
-│  ├─ pages/                    # HomePage, DebtsPage, PlanPage
-│  └─ lib/                      # pure logic: dates, debts, storage, formatting, sample data, calendar, theme, service worker updates
+│  ├─ components/               # modals (debts, receivables, payment, detail, settings), navigation, toast, small UI pieces
+│  ├─ pages/                    # HomePage, DebtsPage, ReceivablesPage, PlanPage
+│  └─ lib/                      # pure logic: dates, debts, receivables, storage, formatting, sample data, calendar, theme, service worker updates
 ├─ index.html
 └─ vite.config.js               # Vite build + build-time service worker generation
 ```
@@ -144,8 +151,9 @@ utang-tracker/
 ## Design and accessibility notes
 
 - Warm cream/forest/lime palette in light mode and a deep forest/lime palette in dark mode, with Fraunces display type and Manrope UI type bundled locally through `@fontsource-variable` so they work offline.
-- Theme colors are CSS `light-dark()` tokens driven by `color-scheme`; an inline script maps the saved override onto `<meta name="color-scheme">` before first paint. Dark-mode text contrast is at least 6:1, and dark borders, switches, and focus rings meet the 3:1 non-text contrast target.
-- Native `<dialog>` modals: bottom sheets on phones, centered cards from 560px up, with focus handling, Escape support, and dirty-form “Keep editing / Discard” prompts.
+- Theme colors are CSS `light-dark()` tokens driven by `color-scheme`; an inline script maps the saved override onto `<meta name="color-scheme">` before first paint. Dark-mode text contrast meets WCAG AA (at least 4.5:1, with most text above 6:1), and dark borders, switches, and focus rings meet the 3:1 non-text contrast target.
+- Native `<dialog>` modals: bottom sheets on phones, centered cards from 560px up, with focus handling, Escape support, and dirty-form “Keep editing / Discard” prompts. Receivable forms and payment dialogs reuse the same patterns, including inline errors and focus on the first invalid field.
+- Four-tab bottom navigation (**Home, Utang, Sa Akin, Plan**), initials avatars for people who owe you, and a consistent status-chip system across both lists.
 - Touch-friendly controls, visible focus styles, skip link, reduced-motion support, and layouts checked from 320px phones up to desktop.
 - Toast confirmations stay visible until dismissed and offer **Undo** for destructive actions; update notices use an inline status bar instead so dialogs never stack over them.
 - Built following the repository's Modern Web Guidance notes for dialogs, forms, touch targets, persistent notifications, installable web apps, and dark mode.

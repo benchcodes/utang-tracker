@@ -10,7 +10,7 @@ const THEME_CHOICES = [
 
 export default function SettingsModal({
   hidden,
-  hasDebts,
+  hasData,
   hasActive,
   theme,
   systemDark,
@@ -129,7 +129,7 @@ export default function SettingsModal({
             </span>
             <span className="pref-text">
               <span className="pref-title">Hide amounts</span>
-              <span className="pref-desc">Mask balances on the Home and Utang screens.</span>
+              <span className="pref-desc">Mask balances on the Home, Utang, and Sa Akin screens.</span>
             </span>
             <input
               id="hide-amounts-switch"
@@ -147,7 +147,8 @@ export default function SettingsModal({
             Backup &amp; restore
           </h2>
           <p className="settings-desc">
-            Save a JSON copy of your utang and payment history, or restore one from a file.
+            Save a JSON copy of your utang, may utang sa akin, and payment history, or restore
+            one from a file.
           </p>
           <div className="settings-actions">
             <button type="button" className="button button-secondary button-block" onClick={handleBackup}>
@@ -203,16 +204,20 @@ export default function SettingsModal({
           <h2 id="settings-data-title" className="settings-heading">
             Sample &amp; reset
           </h2>
+          <p className="settings-desc">
+            Sample data includes both utang and may utang sa akin. Replacing or clearing affects
+            everything on this device.
+          </p>
           <div className="settings-actions">
             <button type="button" className="button button-secondary button-block" onClick={onLoadSample}>
               <Icon name="spark" size={18} />
-              {hasDebts ? 'Replace with sample data' : 'Load sample data'}
+              {hasData ? 'Replace with sample data' : 'Load sample data'}
             </button>
             <button
               type="button"
               className="button button-danger-ghost button-block"
               onClick={onClearAll}
-              disabled={!hasDebts}
+              disabled={!hasData}
             >
               <Icon name="trash" size={18} />
               Clear all data

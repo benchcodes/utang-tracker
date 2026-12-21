@@ -3,6 +3,7 @@ import Icon from './Icon.jsx'
 const TABS = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'debts', label: 'Utang', icon: 'wallet' },
+  { id: 'receivables', label: 'Sa Akin', icon: 'coins' },
   { id: 'plan', label: 'Plan', icon: 'flag' },
 ]
 
