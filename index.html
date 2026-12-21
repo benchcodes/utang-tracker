@@ -7,6 +7,26 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="theme-color" content="#12372a" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Apply a saved light/dark override before first paint to avoid a theme flash.
+      ;(() => {
+        try {
+          const meta = document.querySelector('meta[name="color-scheme"]')
+          const saved = localStorage.getItem('color-scheme')
+          if (saved === 'light' || saved === 'dark') meta.content = saved
+          const prefersDark =
+            meta.content === 'dark' ||
+            (meta.content === 'light dark' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches)
+          document.querySelector('meta[name="theme-color"]').content = prefersDark
+            ? '#0e1713'
+            : '#12372a'
+        } catch {
+          /* localStorage or matchMedia unavailable: keep the default meta */
+        }
+      })()
+    </script>
     <meta
       name="description"
       content="Track SPayLater, Sloan, personal utang, and more. See what is due, record payments, and find out when you will be debt-free."

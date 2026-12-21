@@ -2,12 +2,21 @@ import { useRef, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import Modal from '../components/Modal.jsx'
 
+const THEME_CHOICES = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+]
+
 export default function SettingsModal({
   hidden,
   hasDebts,
   hasActive,
+  theme,
+  systemDark,
   onClose,
   onToggleHidden,
+  onChangeTheme,
   onExportBackup,
   onImportBackup,
   onLoadSample,
@@ -81,6 +90,34 @@ export default function SettingsModal({
             <span>{notice.text}</span>
           </p>
         )}
+
+        <section className="settings-group" aria-labelledby="settings-appearance-title">
+          <h2 id="settings-appearance-title" className="settings-heading">
+            Appearance
+          </h2>
+          <fieldset className="field field-fieldset" aria-describedby="theme-system-hint">
+            <legend className="field-label">Color theme</legend>
+            <div className="segmented segmented-3">
+              {THEME_CHOICES.map((choice) => (
+                <label key={choice.value}>
+                  <input
+                    type="radio"
+                    name="color-theme"
+                    value={choice.value}
+                    checked={theme === choice.value}
+                    onChange={() => onChangeTheme(choice.value)}
+                    className="visually-hidden"
+                  />
+                  <span>{choice.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <p className="field-hint" id="theme-system-hint">
+            <strong>System</strong> follows your device, which is currently set to{' '}
+            <strong>{systemDark ? 'dark' : 'light'}</strong>.
+          </p>
+        </section>
 
         <section className="settings-group" aria-labelledby="settings-privacy-title">
           <h2 id="settings-privacy-title" className="settings-heading">

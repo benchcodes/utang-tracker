@@ -15,10 +15,12 @@ It is a standalone installable PWA in this folder. All data stays on your device
 - **Payment history** — view all payments per utang, delete a payment, and undo it from the toast. Deleting a utang and clearing all data can also be undone from the toast.
 - **Plan tab** — debt-free month and countdown, payoff order (soonest finish first), and a month-by-month payment forecast. Overdue utang is flagged and planned as a catch-up payment today.
 - **Payoff projections** — every active utang gets a payoff date and the latest one becomes your overall debt-free date.
+- **Dark mode** — follows your device by default, or force **System / Light / Dark** in Settings. Your choice is applied before first paint (no theme flash), stays in sync across open tabs, and updates the browser `theme-color` to match.
 - **Privacy** — hide amounts on Home and Utang with the eye button or the Settings switch.
 - **Backup & restore** — export a JSON backup and import it on the same or another device. Invalid files show a clear inline error.
 - **Calendar reminders** — download a `.ics` with the next 12 due dates per active monthly utang (one for one-time utang), each with a 1-day reminder. Open it with your phone's calendar app.
 - **Installable & offline** — web app manifest, home-screen icons, and a service worker that precaches the production build after the first online load.
+- **Update button** — when a new build has been downloaded and is waiting, a “May bagong version. Refresh para ma-update.” bar appears at the top with a **Refresh** button. Tap it to activate the update and reload; dismiss it for the current session if you are busy (a newer update brings it back). First installs never show the bar.
 - **Sample data** — load four sample utang to explore the app, then replace or clear it anytime.
 
 ## Run locally
@@ -46,7 +48,7 @@ The production build uses relative paths, so `dist/` can be hosted at a domain r
 
 ```bash
 npm run lint      # ESLint
-npm test          # 12 unit tests for dates, payments, projections, backups, and calendar export
+npm test          # 16 unit tests for dates, payments, projections, backups, calendar export, and theme preference
 npm run icons     # regenerate PWA icons from scripts/generate-icons.mjs
 ```
 
@@ -75,9 +77,20 @@ After the first successful production load, the service worker (`dist/sw.js`, ge
 - A new build gets a new cache name; the old cache is removed when the updated service worker activates.
 - The first visit still needs a connection so the app shell can be downloaded.
 
+## App updates
+
+The generated service worker never activates a new version behind your back:
+
+- On load and whenever the installed app returns to the foreground, the app checks `sw.js` for a new build. When one finishes downloading, it waits (`installed`) while the current version keeps working.
+- The app shows the inline update bar with **Refresh**. Tapping **Refresh** tells the waiting worker to activate (`SKIP_WAITING`), reloads once the new worker takes control, and leaves the old cache cleaned up.
+- Dismissing the bar hides it for that session. The next new version shows it again, and a waiting update is announced again on the next app visit.
+- Because the page itself is network-first, opening the app online (or pressing Refresh) picks up the new HTML, JS, CSS, and fonts. Updates still work offline once downloaded; a first-ever download needs a connection.
+- The update bar is an inline `role="status"` banner inside the sticky top bar, not a toast or modal, so it stays visible without blocking payments or dialogs.
+
 ## Data, privacy, and backups
 
 - All data lives in this browser under the `utang-tracker:v1` local storage key on this device.
+- The light/dark preference is stored separately under `color-scheme` (`"light"` or `"dark"`; removed for System) and is not part of the JSON backup, so backups stay portable across devices.
 - Clearing site data / browser storage deletes your utang. **Export a backup first.**
 - **Settings → Backup & restore** exports `utang-tracker-backup-YYYY-MM-DD.json` with this shape:
 
@@ -119,19 +132,20 @@ utang-tracker/
 ├─ scripts/generate-icons.mjs   # regenerates icons with sharp
 ├─ src/
 │  ├─ main.jsx                  # React entry + production service-worker registration
-│  ├─ App.jsx                   # app state, persistence, modals, toasts, downloads
-│  ├─ styles.css                # design tokens, responsive layout, components
-│  ├─ components/               # modals, forms, navigation, toast, small UI pieces
+│  ├─ App.jsx                   # app state, persistence, theme, update notice, modals, toasts, downloads
+│  ├─ styles.css                # light/dark design tokens, responsive layout, components
+│  ├─ components/               # modals, forms, navigation, top bar, toast, small UI pieces
 │  ├─ pages/                    # HomePage, DebtsPage, PlanPage
-│  └─ lib/                      # pure logic: dates, debts, storage, formatting, sample data, calendar
+│  └─ lib/                      # pure logic: dates, debts, storage, formatting, sample data, calendar, theme, service worker updates
 ├─ index.html
 └─ vite.config.js               # Vite build + build-time service worker generation
 ```
 
 ## Design and accessibility notes
 
-- Warm cream/forest/lime palette with Fraunces display type and Manrope UI type, bundled locally through `@fontsource-variable` so they work offline.
+- Warm cream/forest/lime palette in light mode and a deep forest/lime palette in dark mode, with Fraunces display type and Manrope UI type bundled locally through `@fontsource-variable` so they work offline.
+- Theme colors are CSS `light-dark()` tokens driven by `color-scheme`; an inline script maps the saved override onto `<meta name="color-scheme">` before first paint. Dark-mode text contrast is at least 6:1, and dark borders, switches, and focus rings meet the 3:1 non-text contrast target.
 - Native `<dialog>` modals: bottom sheets on phones, centered cards from 560px up, with focus handling, Escape support, and dirty-form “Keep editing / Discard” prompts.
 - Touch-friendly controls, visible focus styles, skip link, reduced-motion support, and layouts checked from 320px phones up to desktop.
-- Toast confirmations stay visible until dismissed and offer **Undo** for destructive actions.
-- Built following the repository's Modern Web Guidance notes for dialogs, forms, touch targets, persistent toasts, and installable web apps.
+- Toast confirmations stay visible until dismissed and offer **Undo** for destructive actions; update notices use an inline status bar instead so dialogs never stack over them.
+- Built following the repository's Modern Web Guidance notes for dialogs, forms, touch targets, persistent notifications, installable web apps, and dark mode.

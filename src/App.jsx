@@ -25,6 +25,7 @@ import {
   undoPayment,
 } from './lib/debts.js'
 import { formatMoney } from './lib/format.js'
+import { applyServiceWorkerUpdate, UPDATE_READY_EVENT } from './lib/pwa.js'
 import { createSampleDebts } from './lib/sample.js'
 import {
   createBackup,
@@ -32,6 +33,13 @@ import {
   parseBackup,
   saveState,
 } from './lib/storage.js'
+import {
+  applyThemeToDocument,
+  loadTheme,
+  normalizeTheme,
+  saveTheme,
+  THEME_KEY,
+} from './lib/theme.js'
 
 function downloadFile(filename, content, type) {
   try {
@@ -60,11 +68,52 @@ export default function App() {
   const [confirm, setConfirm] = useState(null)
   const [toast, setToast] = useState(null)
   const [today, setToday] = useState(() => todayISO())
+  const [theme, setTheme] = useState(() => loadTheme())
+  const [systemDark, setSystemDark] = useState(
+    () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
+  )
+  const [updateReady, setUpdateReady] = useState(false)
+  const [updateDismissed, setUpdateDismissed] = useState(false)
   const mainRef = useRef(null)
 
   useEffect(() => {
     saveState(store)
   }, [store])
+
+  useEffect(() => {
+    applyThemeToDocument(theme, { systemPrefersDark: systemDark })
+  }, [theme, systemDark])
+
+  useEffect(() => {
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)')
+    if (!media) return undefined
+    const onChange = (event) => setSystemDark(event.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+
+  useEffect(() => {
+    const onStorage = (event) => {
+      if (event.key === THEME_KEY || event.key === null) setTheme(loadTheme())
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
+  useEffect(() => {
+    const onUpdateReady = () => {
+      setUpdateReady(true)
+      setUpdateDismissed(false)
+    }
+    window.addEventListener(UPDATE_READY_EVENT, onUpdateReady)
+    return () => window.removeEventListener(UPDATE_READY_EVENT, onUpdateReady)
+  }, [])
+
+  const changeTheme = (nextTheme) => {
+    const value = normalizeTheme(nextTheme)
+    saveTheme(value)
+    setTheme(value)
+  }
 
   useEffect(() => {
     const refreshDate = () => {
@@ -354,7 +403,12 @@ export default function App() {
       </a>
 
       <div className="app" id="app-shell">
-        <TopBar onOpenSettings={openSettings} />
+        <TopBar
+          onOpenSettings={openSettings}
+          updateReady={updateReady && !updateDismissed}
+          onRefreshUpdate={applyServiceWorkerUpdate}
+          onDismissUpdate={() => setUpdateDismissed(true)}
+        />
 
         <main id="main-content" ref={mainRef} tabIndex={-1} className="app-main">
           {tab === 'home' && (
@@ -443,8 +497,11 @@ export default function App() {
           hidden={hidden}
           hasDebts={store.debts.length > 0}
           hasActive={summary.activeCount > 0}
+          theme={theme}
+          systemDark={systemDark}
           onClose={closeModal}
           onToggleHidden={toggleHidden}
+          onChangeTheme={changeTheme}
           onExportBackup={exportBackup}
           onImportBackup={importBackup}
           onLoadSample={handleLoadSample}
