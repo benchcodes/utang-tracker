@@ -1,5 +1,12 @@
 import { useMemo, useState } from 'react'
-import { diffDays, formatDate, formatMonthKey, formatMonthYear } from '../lib/dates.js'
+import {
+  daysInMonth,
+  diffDays,
+  formatDate,
+  formatMonthKey,
+  formatMonthYear,
+  monthKeyToParts,
+} from '../lib/dates.js'
 import { getType } from '../lib/debts.js'
 import {
   formatAmountInput,
@@ -285,6 +292,131 @@ function WhatIfSimulator({
         </span>
       </p>
     </section>
+  )
+}
+
+function PaymentCalendar({ forecast, today, hidden }) {
+  const currentMonth = today.slice(0, 7)
+  const months = [...new Set([currentMonth, ...forecast.map((bucket) => bucket.key)])]
+    .filter((key) => key >= currentMonth)
+    .sort()
+  const [month, setMonth] = useState(currentMonth)
+  const selectedMonth = months.includes(month) ? month : (months[0] ?? currentMonth)
+  const [selectedDate, setSelectedDate] = useState(today)
+  const monthIndex = months.indexOf(selectedMonth)
+  const bucket = forecast.find((item) => item.key === selectedMonth)
+  const parts = monthKeyToParts(selectedMonth)
+  const dayCount = parts ? daysInMonth(parts.year, parts.month) : 0
+  const leadingDays = parts ? new Date(parts.year, parts.month - 1, 1).getDay() : 0
+  const cells = [
+    ...Array(leadingDays).fill(null),
+    ...Array.from({ length: dayCount }, (_, index) => index + 1),
+  ]
+  while (cells.length % 7 !== 0) cells.push(null)
+
+  const paymentsByDate = new Map()
+  for (const payment of bucket?.items ?? []) {
+    const items = paymentsByDate.get(payment.date) ?? []
+    items.push(payment)
+    paymentsByDate.set(payment.date, items)
+  }
+
+  const activeDate =
+    selectedDate.slice(0, 7) === selectedMonth ? selectedDate : `${selectedMonth}-01`
+  const selectedPayments = paymentsByDate.get(activeDate) ?? []
+  const selectedTotal = selectedPayments.reduce((sum, payment) => sum + payment.amount, 0)
+
+  function moveMonth(direction) {
+    const nextMonth = months[monthIndex + direction]
+    if (!nextMonth) return
+    setMonth(nextMonth)
+    setSelectedDate(`${nextMonth}-01`)
+  }
+
+  return (
+    <div className="cashflow-calendar" aria-label="Monthly payment calendar">
+      <header className="cashflow-calendar-head">
+        <button
+          type="button"
+          className="cashflow-calendar-nav"
+          aria-label="Previous month"
+          disabled={monthIndex <= 0}
+          onClick={() => moveMonth(-1)}
+        >
+          <Icon name="chevronRight" size={18} className="icon-flip" />
+        </button>
+        <div className="cashflow-calendar-summary">
+          <h3>{formatMonthKey(selectedMonth)}</h3>
+          <p>
+            {formatMoney(bucket?.total ?? 0, hidden)} planned · {bucket?.items.length ?? 0}{' '}
+            payment{bucket?.items.length === 1 ? '' : 's'}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="cashflow-calendar-nav"
+          aria-label="Next month"
+          disabled={monthIndex < 0 || monthIndex >= months.length - 1}
+          onClick={() => moveMonth(1)}
+        >
+          <Icon name="chevronRight" size={18} />
+        </button>
+      </header>
+
+      <div className="cashflow-weekdays" aria-hidden="true">
+        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
+          <span key={day}>{day}</span>
+        ))}
+      </div>
+      <div className="cashflow-days" role="group" aria-label={formatMonthKey(selectedMonth)}>
+        {cells.map((day, index) => {
+          if (day === null) {
+            return <span key={`empty-${index}`} className="cashflow-day-empty" aria-hidden="true" />
+          }
+          const date = `${selectedMonth}-${String(day).padStart(2, '0')}`
+          const payments = paymentsByDate.get(date) ?? []
+          const isToday = date === today
+          return (
+            <button
+              key={date}
+              type="button"
+              className={`cashflow-day${date === activeDate ? ' cashflow-day-selected' : ''}${isToday ? ' cashflow-day-today' : ''}${payments.length ? ' cashflow-day-has-payments' : ''}`}
+              aria-pressed={date === activeDate}
+              aria-label={`${formatDate(date, { month: 'long', day: 'numeric', year: 'numeric' })}${payments.length ? `, ${payments.length} payment${payments.length === 1 ? '' : 's'} due` : ', no payments due'}`}
+              onClick={() => setSelectedDate(date)}
+            >
+              <span>{day}</span>
+              {payments.length > 0 && (
+                <span className="cashflow-day-count" aria-hidden="true">
+                  {payments.length}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      <section className="cashflow-day-details" aria-live="polite">
+        <div className="cashflow-day-head">
+          <h4>{formatDate(activeDate, { weekday: 'long', month: 'long', day: 'numeric' })}</h4>
+          {selectedPayments.length > 0 && (
+            <strong>{formatMoney(selectedTotal, hidden)}</strong>
+          )}
+        </div>
+        {selectedPayments.length === 0 ? (
+          <p className="cashflow-day-empty">Walang hulog sa araw na ito.</p>
+        ) : (
+          <ul className="cashflow-payment-list">
+            {selectedPayments.map((payment, index) => (
+              <li key={`${payment.debtId}-${index}`}>
+                <span>{payment.name}</span>
+                <strong>{formatMoney(payment.amount, hidden)}</strong>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   )
 }
 
@@ -577,12 +709,10 @@ export default function PlanPage({
             <div className="section-head">
               <div>
                 <h2 id="forecast-title" className="section-title">
-                  Monthly forecast
+                  Calendar & monthly cash flow
                 </h2>
                 <p className="section-sub">
-                  {whatIfActive
-                    ? 'What-if preview — extra payments included month by month.'
-                    : "What each month looks like until you're done."}
+                  Tap a date to see the planned payments for that day.
                 </p>
               </div>
               {whatIfActive && (
@@ -595,6 +725,12 @@ export default function PlanPage({
 
             {displayForecast.length > 0 ? (
               <>
+                <PaymentCalendar
+                  forecast={displayForecast}
+                  today={today}
+                  hidden={hidden}
+                />
+                <h3 className="forecast-breakdown-title">Monthly breakdown</h3>
                 <div className="month-list">
                   {visibleMonths.map((bucket, index) => {
                     const barPercent = Math.max(

@@ -2130,6 +2130,208 @@ dd {
   margin-top: 2px;
 }
 
+.cashflow-calendar {
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+}
+
+.cashflow-calendar-head {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.cashflow-calendar-nav {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--control-muted-bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.cashflow-calendar-nav:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.cashflow-calendar-summary {
+  min-width: 0;
+  text-align: center;
+}
+
+.cashflow-calendar-summary h3 {
+  color: var(--ink-strong);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.cashflow-calendar-summary p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.cashflow-weekdays,
+.cashflow-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.cashflow-weekdays {
+  margin-bottom: 5px;
+}
+
+.cashflow-weekdays span {
+  padding: 4px 0;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.cashflow-day,
+.cashflow-day-empty {
+  min-width: 0;
+  min-height: 42px;
+}
+
+.cashflow-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.cashflow-day:hover {
+  background: var(--control-muted-hover);
+}
+
+.cashflow-day-today {
+  border-color: var(--line-hover);
+}
+
+.cashflow-day-selected {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.cashflow-day-count {
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--lime-ink);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+}
+
+.cashflow-day-selected .cashflow-day-count {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.cashflow-day:focus-visible,
+.cashflow-calendar-nav:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.cashflow-day-details {
+  margin-top: 13px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.cashflow-day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cashflow-day-head h4 {
+  color: var(--ink-strong);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.cashflow-day-head strong {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cashflow-day-empty {
+  display: block;
+  min-height: 0;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cashflow-payment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.cashflow-payment-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.cashflow-payment-list li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cashflow-payment-list li strong {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-breakdown-title {
+  margin: 16px 2px 8px;
+  color: var(--ink-strong);
+  font-size: 14px;
+  font-weight: 750;
+}
+
 .timeline-due {
   font-size: 12px;
   font-weight: 700;
