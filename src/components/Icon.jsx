@@ -117,6 +117,14 @@ const ICONS = {
       <path d="M8 4 3.5 8.5 8 13" />
     </>
   ),
+  refresh: (
+    <>
+      <path d="M20 11a8 8 0 0 0-14.7-4.3L3.5 9" />
+      <path d="M3.5 4.5V9H8" />
+      <path d="M4 13a8 8 0 0 0 14.7 4.3l1.8-2.3" />
+      <path d="M20.5 19.5V15H16" />
+    </>
+  ),
   smartphone: (
     <>
       <rect x="6.5" y="2.5" width="11" height="19" rx="3" />
@@ -190,6 +198,19 @@ const ICONS = {
       <path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.8L12 18.5l-1.8-5.9-5.7-1.8L10.2 9 12 3.5Z" />
       <path d="M18.5 16.5v3" />
       <path d="M17 18h3" />
+    </>
+  ),
+  sliders: (
+    <>
+      <path d="M4 7h8" />
+      <circle cx="15" cy="7" r="2.2" />
+      <path d="M17.2 7H20" />
+      <path d="M4 12h2" />
+      <circle cx="9" cy="12" r="2.2" />
+      <path d="M11.2 12H20" />
+      <path d="M4 17h10" />
+      <circle cx="17" cy="17" r="2.2" />
+      <path d="M19.2 17H20" />
     </>
   ),
 }

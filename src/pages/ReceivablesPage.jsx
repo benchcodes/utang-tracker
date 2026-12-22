@@ -88,17 +88,14 @@ function ReceivableCard({ receivable, today, hidden, onOpenReceivable, onPay }) 
         </div>
       </div>
 
-      {!settled && (
+      {!settled && receivable.dueDate && (
         <p className="debt-due-line">
-          <span className={`due-text-${dueTone}`}>{info.label}</span>
-          {receivable.dueDate && (
-            <>
-              <span className="due-sep" aria-hidden="true">
-                ·
-              </span>
-              <span>{formatLongDate(receivable.dueDate)}</span>
-            </>
-          )}
+          <span className="debt-due-key">
+            {receivable.dueDate < today ? 'Was due' : 'Due'}
+          </span>
+          <span className={`debt-due-date due-text-${dueTone}`}>
+            {formatLongDate(receivable.dueDate)}
+          </span>
         </p>
       )}
 
@@ -163,15 +160,15 @@ export default function ReceivablesPage({
     visible = sortedReceivables.filter((receivable) => isReceivableSettled(receivable))
   }
 
-  const filters = FILTERS.map((item) => {
-    if (item.id === 'active' && summary.activeCount > 0) {
-      return { ...item, label: `${item.label} (${summary.activeCount})` }
-    }
-    if (item.id === 'settled' && summary.settledCount > 0) {
-      return { ...item, label: `${item.label} (${summary.settledCount})` }
-    }
-    return item
-  })
+  const counts = {
+    all: summary.totalCount ?? sortedReceivables.length,
+    active: summary.activeCount,
+    settled: summary.settledCount,
+  }
+  const filters = FILTERS.map((item) => ({
+    ...item,
+    count: counts[item.id] ?? 0,
+  }))
   const filteredEmpty = receivables.length > 0 && visible.length === 0
   const parts = formatMoneyParts(summary.totalRemaining, hidden)
   const allSettled = summary.activeCount === 0
@@ -274,7 +271,8 @@ export default function ReceivablesPage({
                 aria-pressed={filter === item.id}
                 onClick={() => setFilter(item.id)}
               >
-                {item.label}
+                <span>{item.label}</span>
+                <span className="filter-count">{item.count}</span>
               </button>
             ))}
           </div>

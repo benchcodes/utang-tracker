@@ -1,0 +1,42 @@
+/**
+ * Release notes shown in Settings → What's new.
+ *
+ * Add a new entry at the top for every update, bump the version in
+ * package.json to match, then push. Keep entries short and user-facing.
+ */
+export const RELEASES = [
+  {
+    version: '1.1.0',
+    date: '2026-12-22',
+    title: 'What-if simulator + mas malinaw na Home',
+    highlights: [
+      'What-if simulator sa Plan: magdagdag ng extra bawat buwan o one-time lump sum at makita agad ang bagong debt-free date, payoff order, at monthly forecast.',
+      'Home: bagong Sa Akin snapshot at “Due this week” strip para mabilis makita ang mga malapit nang bayaran.',
+      'Mas malinaw na filter chips na may bilang at nananatili sa itaas habang nag-i-scroll.',
+      'Settings: What’s new at Refresh button para makuha agad ang pinakabagong version.',
+    ],
+  },
+  {
+    version: '1.0.0',
+    date: '2026-12-20',
+    title: 'Sa Akin + backup v2',
+    highlights: [
+      'Bagong Sa Akin tab para sa mga taong may utang sa’yo, kasama ang partial payments at payment history.',
+      'JSON backup v2 na kasama na ang receivables.',
+      'Mas maayos na dark mode at in-app update bar na may Refresh.',
+    ],
+  },
+]
+
+export const LATEST_RELEASE = RELEASES[0]
+
+export function formatReleaseDate(date) {
+  if (!date) return ''
+  const parsed = new Date(`${date}T00:00:00`)
+  if (Number.isNaN(parsed.getTime())) return date
+  return parsed.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import Modal from '../components/Modal.jsx'
+import { LATEST_RELEASE, RELEASES, formatReleaseDate } from '../lib/releases.js'
 
 const THEME_CHOICES = [
   { value: 'system', label: 'System' },
@@ -8,12 +9,31 @@ const THEME_CHOICES = [
   { value: 'dark', label: 'Dark' },
 ]
 
+function ReleaseNotes({ release, current = false }) {
+  return (
+    <div className={`release-card${current ? ' release-card-current' : ''}`}>
+      <div className="release-meta">
+        <span className="release-version">v{release.version}</span>
+        <span className="release-date">{formatReleaseDate(release.date)}</span>
+        {current && <span className="release-current-badge">Latest</span>}
+      </div>
+      <p className="release-title">{release.title}</p>
+      <ul className="release-highlights">
+        {release.highlights.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export default function SettingsModal({
   hidden,
   hasData,
   hasActive,
   theme,
   systemDark,
+  updateReady = false,
   onClose,
   onToggleHidden,
   onChangeTheme,
@@ -22,6 +42,7 @@ export default function SettingsModal({
   onLoadSample,
   onClearAll,
   onExportCalendar,
+  onRefreshApp,
 }) {
   const fileRef = useRef(null)
   const [notice, setNotice] = useState(null)
@@ -223,6 +244,57 @@ export default function SettingsModal({
               Clear all data
             </button>
           </div>
+        </section>
+
+        <section className="settings-group" aria-labelledby="settings-updates-title">
+          <h2 id="settings-updates-title" className="settings-heading">
+            What&apos;s new
+          </h2>
+          <p className="settings-desc">
+            Every update adds a short note here so you know what changed. Your data stays on this
+            device.
+          </p>
+
+          <div className="release-update-row">
+            <div className="release-update-copy">
+              <p className="pref-title">App updates</p>
+              <p className="settings-desc">
+                {updateReady
+                  ? 'May bagong version na naghihintay. I-refresh para ma-activate.'
+                  : 'Refresh para i-check kung may bagong version.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="button button-secondary settings-refresh"
+              onClick={onRefreshApp}
+            >
+              <Icon name="refresh" size={17} />
+              Refresh
+            </button>
+          </div>
+          {updateReady && (
+            <p className="release-ready" role="status">
+              <Icon name="spark" size={15} />
+              <span>Bagong version ready. Pindutin ang Refresh para gamitin.</span>
+            </p>
+          )}
+
+          <ReleaseNotes release={LATEST_RELEASE} current />
+
+          {RELEASES.length > 1 && (
+            <details className="release-older">
+              <summary>
+                <span>Older updates</span>
+                <Icon name="chevronDown" size={16} />
+              </summary>
+              <div className="release-older-list">
+                {RELEASES.slice(1).map((release) => (
+                  <ReleaseNotes key={release.version} release={release} />
+                ))}
+              </div>
+            </details>
+          )}
         </section>
 
         <section className="settings-group" aria-labelledby="settings-install-title">

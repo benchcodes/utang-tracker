@@ -1,10 +1,283 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { formatDate, formatMonthKey, formatMonthYear } from '../lib/dates.js'
-import { formatMoney } from '../lib/format.js'
+import { getType } from '../lib/debts.js'
+import {
+  formatAmountInput,
+  formatMoney,
+  parseAmountInput,
+  sanitizeAmountInput,
+} from '../lib/format.js'
+import { simulateExtraPayments } from '../lib/whatif.js'
 import Icon from '../components/Icon.jsx'
+import ProgressBar from '../components/ProgressBar.jsx'
 import TypeTile from '../components/TypeTile.jsx'
 
 const MONTHS_PREVIEW = 6
+
+function parseWhatIfAmount(raw) {
+  const text = String(raw ?? '').trim()
+  if (!text) return 0
+  const normalized = text.endsWith('.') ? text.slice(0, -1) : text
+  const value = parseAmountInput(normalized || '0')
+  return Number.isFinite(value) ? value : 0
+}
+
+function savedLabel(monthsSaved, daysSaved) {
+  if (monthsSaved > 0) return `${monthsSaved} month${monthsSaved === 1 ? '' : 's'} earlier`
+  if (daysSaved > 0) return `${daysSaved} day${daysSaved === 1 ? '' : 's'} earlier`
+  return 'Same finish month'
+}
+
+function earlierLabel(item) {
+  if (item.monthsEarlier > 0) {
+    return `${item.monthsEarlier} month${item.monthsEarlier === 1 ? '' : 's'} earlier`
+  }
+  if (item.daysEarlier > 0) {
+    return `${item.daysEarlier} day${item.daysEarlier === 1 ? '' : 's'} earlier`
+  }
+  return ''
+}
+
+function deltaLabel(item) {
+  if (item.monthsEarlier > 0) return `−${item.monthsEarlier} mo`
+  if (item.daysEarlier > 0) return `−${item.daysEarlier} d`
+  return ''
+}
+
+function WhatIfSimulator({
+  whatIf,
+  onChangeWhatIf,
+  summary,
+  simulation,
+  monthlyValue,
+  lumpValue,
+  whatIfActive,
+  hidden,
+}) {
+  const monthlyMax = Math.max(5000, Math.ceil(monthlyValue / 1000) * 1000)
+  const monthlySliderValue = Math.min(monthlyValue, monthlyMax)
+  const monthlyPercent = monthlyMax > 0 ? (monthlySliderValue / monthlyMax) * 100 : 0
+  const lumpMax = Math.max(1000, Math.ceil(summary.totalRemaining / 1000) * 1000)
+  const lumpSliderValue = Math.min(lumpValue, lumpMax)
+  const lumpPercent = lumpMax > 0 ? (lumpSliderValue / lumpMax) * 100 : 0
+  const lumpStep = lumpMax >= 5000 ? 500 : 100
+  const lumpOver = lumpValue > summary.totalRemaining + 0.004
+  const hasAnyInput = monthlyValue > 0 || lumpValue > 0
+
+  const setField = (field, value) => onChangeWhatIf({ ...whatIf, [field]: value })
+
+  const handleAmountChange = (field) => (event) => {
+    setField(field, sanitizeAmountInput(event.target.value))
+  }
+
+  const handleAmountBlur = (field) => () => {
+    const value = parseWhatIfAmount(whatIf[field])
+    setField(field, value > 0 ? formatAmountInput(value) : '')
+  }
+
+  const handleSlider = (field) => (event) => {
+    const next = Number(event.target.value)
+    const value = Number.isFinite(next) ? Math.round(next) : 0
+    setField(field, value > 0 ? String(value) : '')
+  }
+
+  const reset = () => onChangeWhatIf({ monthlyExtra: '', lumpSum: '' })
+
+  return (
+    <section
+      className={`whatif-card${whatIfActive ? ' whatif-card-active' : ''}`}
+      aria-labelledby="whatif-title"
+    >
+      <header className="whatif-head">
+        <span className="whatif-icon" aria-hidden="true">
+          <Icon name="sliders" size={21} />
+        </span>
+        <div className="whatif-head-text">
+          <p className="eyebrow whatif-eyebrow">Extra payment</p>
+          <h2 id="whatif-title" className="whatif-title">
+            What-if simulator
+          </h2>
+          <p className="whatif-sub">
+            Subukan ang dagdag bayad — live na magbabago ang plan sa baba.
+          </p>
+        </div>
+        {hasAnyInput && (
+          <button type="button" className="whatif-reset" onClick={reset}>
+            <Icon name="undo" size={15} />
+            Reset
+          </button>
+        )}
+      </header>
+
+      <div className="whatif-fields">
+        <div className="whatif-field">
+          <div className="whatif-field-head">
+            <label className="whatif-label" htmlFor="whatif-monthly">
+              Dagdag bawat buwan
+            </label>
+            <div className="whatif-money">
+              <span className="whatif-peso" aria-hidden="true">
+                ₱
+              </span>
+              <input
+                id="whatif-monthly"
+                className="whatif-input"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0"
+                value={whatIf.monthlyExtra}
+                onChange={handleAmountChange('monthlyExtra')}
+                onBlur={handleAmountBlur('monthlyExtra')}
+              />
+            </div>
+          </div>
+          <input
+            type="range"
+            className="whatif-range"
+            min="0"
+            max={monthlyMax}
+            step="100"
+            value={monthlySliderValue}
+            onChange={handleSlider('monthlyExtra')}
+            aria-label="Dagdag bawat buwan slider"
+            aria-valuetext={formatMoney(monthlySliderValue, hidden)}
+            style={{ '--range-fill': `${monthlyPercent}%` }}
+          />
+          <div className="whatif-scale" aria-hidden="true">
+            <span>₱0</span>
+            <span>{formatMoney(monthlyMax, hidden)}</span>
+          </div>
+        </div>
+
+        <div className="whatif-field">
+          <div className="whatif-field-head">
+            <label className="whatif-label" htmlFor="whatif-lump">
+              One-time lump sum
+            </label>
+            <div className="whatif-money">
+              <span className="whatif-peso" aria-hidden="true">
+                ₱
+              </span>
+              <input
+                id="whatif-lump"
+                className="whatif-input"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0"
+                value={whatIf.lumpSum}
+                onChange={handleAmountChange('lumpSum')}
+                onBlur={handleAmountBlur('lumpSum')}
+              />
+            </div>
+          </div>
+          <input
+            type="range"
+            className="whatif-range"
+            min="0"
+            max={lumpMax}
+            step={lumpStep}
+            value={lumpSliderValue}
+            onChange={handleSlider('lumpSum')}
+            aria-label="One-time lump sum slider"
+            aria-valuetext={formatMoney(lumpSliderValue, hidden)}
+            style={{ '--range-fill': `${lumpPercent}%` }}
+          />
+          <div className="whatif-scale" aria-hidden="true">
+            <span>₱0</span>
+            <span>{formatMoney(lumpMax, hidden)}</span>
+          </div>
+          {lumpOver && (
+            <p className="whatif-hint" role="status">
+              <Icon name="info" size={15} />
+              <span>
+                Mas malaki sa total na balanse — {formatMoney(simulation.lumpSumApplied, hidden)}{' '}
+                lang ang gagamitin.
+              </span>
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="whatif-result" aria-live="polite">
+        {whatIfActive ? (
+          <>
+            <div className="whatif-outcome">
+              <div className="whatif-outcome-copy">
+                <p className="whatif-outcome-label">Bagong debt-free</p>
+                <p className="whatif-outcome-date">
+                  {simulation.isDebtFreeToday
+                    ? 'Ngayon na'
+                    : formatMonthYear(simulation.debtFreeDate)}
+                </p>
+                <p className="whatif-outcome-sub">
+                  Base: {formatMonthYear(simulation.baselineDebtFreeDate)} ·{' '}
+                  {simulation.isDebtFreeToday
+                    ? 'buo nang bayad sa what-if na ito'
+                    : `${simulation.countdown} from today`}
+                </p>
+              </div>
+              <span
+                className={`whatif-saving${
+                  simulation.monthsSaved > 0 || simulation.daysSaved > 0
+                    ? ''
+                    : ' whatif-saving-flat'
+                }`}
+              >
+                {savedLabel(simulation.monthsSaved, simulation.daysSaved)}
+              </span>
+            </div>
+            <dl className="whatif-stats">
+              <div>
+                <dt>Dagdag / buwan</dt>
+                <dd>{monthlyValue > 0 ? formatMoney(monthlyValue, hidden) : 'Wala'}</dd>
+              </div>
+              <div>
+                <dt>One-time</dt>
+                <dd>
+                  {simulation.lumpSumApplied > 0
+                    ? formatMoney(simulation.lumpSumApplied, hidden)
+                    : 'Wala'}
+                </dd>
+              </div>
+              <div>
+                <dt>Total extra na nagamit</dt>
+                <dd>{formatMoney(simulation.extraTotal, hidden)}</dd>
+              </div>
+            </dl>
+            <p className="whatif-result-note">
+              <Icon name="spark" size={15} />
+              <span>
+                Naka-preview sa payoff order at monthly forecast sa baba. Hindi naka-save ang
+                what-if.
+              </span>
+            </p>
+          </>
+        ) : (
+          <div className="whatif-empty">
+            <span className="whatif-empty-icon" aria-hidden="true">
+              <Icon name="spark" size={18} />
+            </span>
+            <p>
+              <strong>Subukan ang extra bayad.</strong> I-slide o i-type ang dagdag bawat buwan /
+              one-time lump sum para makita ang bagong finish line at payoff order.
+            </p>
+          </div>
+        )}
+      </div>
+
+      <p className="whatif-note">
+        <Icon name="info" size={16} />
+        <span>
+          Lump sum applied today sa unang utang sa payoff order; extra monthly added buwan-buwan
+          sa susunod na priority. Kasama ang regular installments at overdue catch-up. Walang
+          interest o fees.
+        </span>
+      </p>
+    </section>
+  )
+}
 
 export default function PlanPage({
   debts,
@@ -16,10 +289,37 @@ export default function PlanPage({
   onOpenDebt,
   onPay,
   onExportCalendar,
+  whatIf = { monthlyExtra: '', lumpSum: '' },
+  onChangeWhatIf = () => {},
 }) {
   const [showAllMonths, setShowAllMonths] = useState(false)
   const hasActive = summary.activeCount > 0
-  const visibleMonths = showAllMonths ? forecast : forecast.slice(0, MONTHS_PREVIEW)
+  const monthlyValue = parseWhatIfAmount(whatIf.monthlyExtra)
+  const lumpValue = parseWhatIfAmount(whatIf.lumpSum)
+  const simulation = useMemo(
+    () =>
+      simulateExtraPayments(debts, today, {
+        monthlyExtra: monthlyValue,
+        lumpSum: lumpValue,
+      }),
+    [debts, today, monthlyValue, lumpValue],
+  )
+  const whatIfActive = hasActive && simulation.hasExtra
+  const displayDebtFreeDate = whatIfActive ? simulation.debtFreeDate : summary.debtFreeDate
+  const displayForecast = whatIfActive ? simulation.forecast : forecast
+  const displayPayoffOrder = whatIfActive
+    ? simulation.payoffOrder
+    : summary.payoffOrder.map(({ debt, projection }) => ({
+        debt,
+        finalDate: projection.finalDate,
+        baselineFinalDate: projection.finalDate,
+        monthsEarlier: 0,
+        daysEarlier: 0,
+        extraApplied: 0,
+      }))
+  const visibleMonths = showAllMonths ? displayForecast : displayForecast.slice(0, MONTHS_PREVIEW)
+  const maxForecastTotal = Math.max(1, ...displayForecast.map((bucket) => bucket.total))
+  const todayDebtFree = whatIfActive && simulation.debtFreeDate <= today
 
   return (
     <div className="page">
@@ -74,13 +374,21 @@ export default function PlanPage({
 
       {hasActive && (
         <>
-          <section className="plan-summary" aria-labelledby="plan-date-title">
+          <section className={`plan-summary${whatIfActive ? ' plan-summary-whatif' : ''}`} aria-labelledby="plan-date-title">
             <div className="plan-summary-orb" aria-hidden="true" />
             <p className="eyebrow plan-eyebrow" id="plan-date-title">
-              Debt-free by
+              {whatIfActive ? 'Debt-free by · What-if' : 'Debt-free by'}
             </p>
-            <p className="plan-date">{formatMonthYear(summary.debtFreeDate)}</p>
-            <p className="plan-countdown">{summary.countdown} from today · if you pay on time</p>
+            <p className="plan-date">
+              {todayDebtFree ? 'Ngayon na' : formatMonthYear(displayDebtFreeDate)}
+            </p>
+            <p className="plan-countdown">
+              {whatIfActive
+                ? todayDebtFree
+                  ? 'Buo nang bayad sa what-if na ito.'
+                  : `${simulation.countdown} from today · with extra`
+                : `${summary.countdown} from today · if you pay on time`}
+            </p>
             <div className="plan-stats">
               <div>
                 <span className="plan-stat-label">Total remaining</span>
@@ -110,29 +418,61 @@ export default function PlanPage({
             </div>
           )}
 
+          <WhatIfSimulator
+            whatIf={whatIf}
+            onChangeWhatIf={onChangeWhatIf}
+            summary={summary}
+            simulation={simulation}
+            monthlyValue={monthlyValue}
+            lumpValue={lumpValue}
+            whatIfActive={whatIfActive}
+            hidden={hidden}
+          />
+
           <section className="section" aria-labelledby="order-title">
             <div className="section-head">
               <div>
                 <h2 id="order-title" className="section-title">
                   Payoff order
                 </h2>
-                <p className="section-sub">From the soonest finish to the last one.</p>
+                <p className="section-sub">
+                  {whatIfActive
+                    ? 'With your extra payment — soonest finish to last.'
+                    : 'From the soonest finish to the last one.'}
+                </p>
               </div>
+              {whatIfActive && (
+                <span className="preview-badge">
+                  <Icon name="spark" size={13} />
+                  What-if
+                </span>
+              )}
             </div>
 
             <ol className="timeline">
-              {summary.payoffOrder.map(({ debt, projection }, index) => {
-                const plan = projection
+              {displayPayoffOrder.map((item, index) => {
+                const { debt } = item
                 const infoLabel =
                   debt.nextDueDate < today
                     ? 'Overdue since'
                     : debt.nextDueDate === today
                       ? 'Due today'
                       : 'Next due'
+                const paidPercent =
+                  debt.totalAmount > 0
+                    ? Math.min(
+                        100,
+                        Math.max(
+                          0,
+                          ((debt.totalAmount - debt.remainingBalance) / debt.totalAmount) * 100,
+                        ),
+                      )
+                    : 0
+                const delta = whatIfActive ? deltaLabel(item) : ''
                 return (
                   <li
                     key={debt.id}
-                    className={`timeline-item${debt.nextDueDate < today ? ' timeline-item-overdue' : ''}`}
+                    className={`timeline-item${debt.nextDueDate < today ? ' timeline-item-overdue' : ''}${whatIfActive ? ' timeline-item-whatif' : ''}`}
                   >
                     <span className="timeline-num" aria-hidden="true">
                       {index + 1}
@@ -147,8 +487,19 @@ export default function PlanPage({
                         >
                           {debt.name}
                         </button>
-                        <span className="timeline-date">
-                          {formatMonthYear(plan.finalDate, { month: 'short', year: 'numeric' })}
+                        <span className="timeline-date-group">
+                          {delta && (
+                            <span
+                              className="timeline-delta"
+                              aria-label={earlierLabel(item)}
+                              title={earlierLabel(item)}
+                            >
+                              {delta}
+                            </span>
+                          )}
+                          <span className="timeline-date">
+                            {formatMonthYear(item.finalDate, { month: 'short', year: 'numeric' })}
+                          </span>
                         </span>
                       </div>
                       <p className="timeline-meta">
@@ -156,14 +507,25 @@ export default function PlanPage({
                         <span className="due-sep" aria-hidden="true">
                           ·
                         </span>
-                        <span>
-                          {plan.paymentsLeft} payment{plan.paymentsLeft === 1 ? '' : 's'}
-                        </span>
-                        <span className="due-sep" aria-hidden="true">
-                          ·
-                        </span>
-                        <span>{formatDate(debt.nextDueDate, { month: 'short', day: 'numeric' })}</span>
+                        {whatIfActive ? (
+                          <span>
+                            {item.extraApplied > 0
+                              ? `${formatMoney(item.extraApplied, hidden)} extra`
+                              : 'Regular schedule'}
+                          </span>
+                        ) : (
+                          <span>
+                            {summary.payoffOrder[index]?.projection.paymentsLeft} payment
+                            {summary.payoffOrder[index]?.projection.paymentsLeft === 1 ? '' : 's'}
+                          </span>
+                        )}
                       </p>
+                      <ProgressBar
+                        value={paidPercent}
+                        label={`${debt.name}: ${Math.round(paidPercent)}% paid`}
+                        tone={`type-${getType(debt.type).id}`}
+                        className="timeline-progress"
+                      />
                       <div className="timeline-foot">
                         <span
                           className={`timeline-due ${
@@ -198,65 +560,106 @@ export default function PlanPage({
                 <h2 id="forecast-title" className="section-title">
                   Monthly forecast
                 </h2>
-                <p className="section-sub">What each month looks like until you&apos;re done.</p>
+                <p className="section-sub">
+                  {whatIfActive
+                    ? 'What-if preview — extra payments included month by month.'
+                    : "What each month looks like until you're done."}
+                </p>
               </div>
+              {whatIfActive && (
+                <span className="preview-badge">
+                  <Icon name="spark" size={13} />
+                  What-if
+                </span>
+              )}
             </div>
 
-            <div className="month-list">
-              {visibleMonths.map((bucket, index) => (
-                <details
-                  key={bucket.key}
-                  className={`month-card${bucket.isCurrent ? ' month-card-current' : ''}`}
-                  open={index === 0 ? true : undefined}
-                >
-                  <summary>
-                    <span className="month-summary-main">
-                      <span className="month-name">{formatMonthKey(bucket.key)}</span>
-                      {bucket.isCurrent && <span className="month-badge">This month</span>}
-                    </span>
-                    <span className="month-total">{formatMoney(bucket.total, hidden)}</span>
-                    <Icon name="chevronDown" size={18} className="month-chevron" />
-                  </summary>
-                  <ul className="month-items">
-                    {bucket.items.map((item, itemIndex) => (
-                      <li key={`${item.debtId}-${itemIndex}`} className="month-item">
-                        <TypeTile type={item.type} size="sm" />
-                        <span className="month-item-main">
-                          <span className="month-item-name">{item.name}</span>
-                          <span className="month-item-date">
-                            {formatDate(item.date, { month: 'short', day: 'numeric' })}
-                            {item.isLast ? ' · Last payment' : ''}
+            {displayForecast.length > 0 ? (
+              <>
+                <div className="month-list">
+                  {visibleMonths.map((bucket, index) => {
+                    const barPercent = Math.max(
+                      6,
+                      Math.round((bucket.total / maxForecastTotal) * 100),
+                    )
+                    return (
+                      <details
+                        key={bucket.key}
+                        className={`month-card${bucket.isCurrent ? ' month-card-current' : ''}${whatIfActive ? ' month-card-whatif' : ''}`}
+                        open={index === 0 ? true : undefined}
+                      >
+                        <summary>
+                          <span className="month-summary-main">
+                            <span className="month-name">{formatMonthKey(bucket.key)}</span>
+                            {bucket.isCurrent && <span className="month-badge">This month</span>}
+                            <span className="month-count">
+                              {bucket.items.length} payment
+                              {bucket.items.length === 1 ? '' : 's'}
+                            </span>
                           </span>
-                        </span>
-                        <span className="month-item-amount">{formatMoney(item.amount, hidden)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ))}
-            </div>
+                          <span className="month-total">{formatMoney(bucket.total, hidden)}</span>
+                          <Icon name="chevronDown" size={18} className="month-chevron" />
+                          <span className="month-bar" aria-hidden="true">
+                            <span style={{ width: `${barPercent}%` }} />
+                          </span>
+                        </summary>
+                        <ul className="month-items">
+                          {bucket.items.map((item, itemIndex) => (
+                            <li key={`${item.debtId}-${itemIndex}`} className="month-item">
+                              <TypeTile type={item.type} size="sm" />
+                              <span className="month-item-main">
+                                <span className="month-item-name">{item.name}</span>
+                                <span className="month-item-date">
+                                  {formatDate(item.date, { month: 'short', day: 'numeric' })}
+                                  {item.kind === 'extra'
+                                    ? ' · Extra'
+                                    : item.kind === 'lump'
+                                      ? ' · Lump sum'
+                                      : ''}
+                                  {item.isLast ? ' · Last payment' : ''}
+                                </span>
+                              </span>
+                              <span className="month-item-amount">
+                                {formatMoney(item.amount, hidden)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )
+                  })}
+                </div>
 
-            {forecast.length > MONTHS_PREVIEW && (
-              <button
-                type="button"
-                className="button button-secondary button-block forecast-toggle"
-                aria-expanded={showAllMonths}
-                onClick={() => setShowAllMonths((value) => !value)}
-              >
-                {showAllMonths ? 'Show fewer months' : `Show all ${forecast.length} months`}
-                <Icon
-                  name="chevronDown"
-                  size={17}
-                  className={showAllMonths ? 'icon-flip' : ''}
-                />
-              </button>
+                {displayForecast.length > MONTHS_PREVIEW && (
+                  <button
+                    type="button"
+                    className="button button-secondary button-block forecast-toggle"
+                    aria-expanded={showAllMonths}
+                    onClick={() => setShowAllMonths((value) => !value)}
+                  >
+                    {showAllMonths
+                      ? 'Show fewer months'
+                      : `Show all ${displayForecast.length} months`}
+                    <Icon
+                      name="chevronDown"
+                      size={17}
+                      className={showAllMonths ? 'icon-flip' : ''}
+                    />
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="forecast-empty">
+                Wala pang forecast para sa mga buwang ito. Subukan ang ibang what-if amount.
+              </p>
             )}
 
             <p className="plan-note">
               <Icon name="info" size={17} />
               <span>
-                Projection assumes you pay each installment on time and no extra interest or fees
-                are added. Overdue amounts are planned as paid today.
+                {whatIfActive
+                  ? 'What-if preview assumes regular installments stay on schedule, overdue balances catch up today, and extra payments go to the utang that would finish soonest. Walang bagong interest o fees.'
+                  : 'Projection assumes you pay each installment on time and no extra interest or fees are added. Overdue amounts are planned as paid today.'}
               </span>
             </p>
           </section>

@@ -8,22 +8,23 @@ It is a standalone installable PWA in this folder. All data stays on your device
 
 ## Features
 
-- **Home dashboard** — total remaining balance, percent paid, monthly due, projected debt-free month, overdue alert, next due dates, and the debt closest to done.
-- **Utang list** — status chips (overdue, due today, due soon, upcoming, paid), progress, remaining balance, monthly due, per-debt payoff month and payments left. Filter by type or paid status.
-- **Sa Akin list** — a separate list of people who owe you, with initials avatars, remaining balance out of the total, collected progress, optional due date, notes, and status chips (overdue, due today/soon, walang due, bayad na). Filter by **May balanse**, **Bayad na**, or **Lahat**, with a summary of total remaining, total collected, people with a balance, and overdue amounts. Receivables stay separate from the utang payoff plan.
+- **Home dashboard** — total remaining balance, percent paid, monthly due, projected debt-free month, overdue alert, a **Sa Akin snapshot** with the total still collectible, and a **Due this week** strip (today through the next 7 days) above the Up next list. Each week card has a Pay button for quick recording.
+- **Utang list** — status chips (overdue, due today, due soon, upcoming, paid), progress, remaining balance, monthly due, per-debt payoff month and payments left. Filter by type or paid status with count badges; the filter row stays pinned under the top bar while scrolling.
+- **Sa Akin list** — a separate list of people who owe you, with initials avatars, remaining balance out of the total, collected progress, optional due date, notes, and status chips (overdue, due today/soon, walang due, bayad na). Filter by **May balanse**, **Bayad na**, or **Lahat** (with count badges and a sticky filter row), with a summary of total remaining, total collected, people with a balance, and overdue amounts. Receivables stay separate from the utang payoff plan.
 - **Add / edit utang** — five types, monthly installment or one-time payment, due date, notes. Forms validate as you go and guard unsaved changes.
 - **Add / edit may utang sa akin** — name, total amount, remaining balance (starts synced to the total until you edit it), optional due date, and notes. Validation catches missing names, non-positive totals, and remaining balances above the total; unsaved edits are guarded before closing.
 - **Record payments** — prefilled installment or full balance, quick amount chips, payment date, optional note, and a live “new balance after this payment” preview. Monthly due dates advance by the number of installments covered; full payment marks the utang paid off.
 - **Record payments from may utang sa akin** — prefilled full remaining balance, **Half balance** and **Full balance** quick chips, payment date (today or earlier), optional note, and a live preview of the new balance. Partial payments keep the entry open; a full payment marks it **Bayad na**. Overpayments and future dates are blocked.
 - **Payment history** — view all payments per utang or per person, with date and note, delete a payment (its amount goes back to the remaining balance), and undo it from the toast. Deleting an entry and clearing all data can also be undone from the toast.
-- **Plan tab** — debt-free month and countdown, payoff order (soonest finish first), and a month-by-month payment forecast. Overdue utang is flagged and planned as a catch-up payment today.
+- **Plan tab** — debt-free month and countdown, payoff order (soonest finish first) with progress bars, and a month-by-month payment forecast with relative amount bars and payment counts. Overdue utang is flagged and planned as a catch-up payment today.
+- **What-if simulator** — on the Plan tab, try an extra payment every month and/or a one-time lump sum using the text inputs or native sliders. The Plan hero, payoff order (with `−N mo` / `−N d` badges), and monthly forecast update live to show the new debt-free date, savings, and extra payments applied. Inputs stay ephemeral (not saved to `localStorage` or backups), can be reset with one tap, and amounts are masked when **Hide amounts** is on.
 - **Payoff projections** — every active utang gets a payoff date and the latest one becomes your overall debt-free date.
 - **Dark mode** — follows your device by default, or force **System / Light / Dark** in Settings. Your choice is applied before first paint (no theme flash), stays in sync across open tabs, and updates the browser `theme-color` to match.
-- **Privacy** — hide amounts on Home, Utang, and Sa Akin with the eye button or the Settings switch. Free-text notes are not masked, so avoid writing amounts there if you share your screen.
+- **Privacy** — hide amounts on Home, Utang, and Sa Akin with the eye button or the Settings switch. What-if inputs and simulated totals are masked too. Free-text notes are not masked, so avoid writing amounts there if you share your screen.
 - **Backup & restore** — export a JSON backup of your utang, may utang sa akin, and payment history, then import it on the same or another device. Invalid files show a clear inline error.
 - **Calendar reminders** — download a `.ics` with the next 12 due dates per active monthly utang (one for one-time utang), each with a 1-day reminder. Open it with your phone's calendar app.
 - **Installable & offline** — web app manifest, home-screen icons, and a service worker that precaches the production build after the first online load.
-- **Update button** — when a new build has been downloaded and is waiting, a “May bagong version. Refresh para ma-update.” bar appears at the top with a **Refresh** button. Tap it to activate the update and reload; dismiss it for the current session if you are busy (a newer update brings it back). First installs never show the bar.
+- **Update button & What’s New** — when a new build has been downloaded and is waiting, a “May bagong version. Refresh para ma-update.” bar appears at the top with a **Refresh** button. **Settings → What’s new** lists the latest release notes, keeps older updates in a collapsible section, and includes its own **Refresh** button to activate a waiting update or reload to check. First installs never show the update bar.
 - **Sample data** — load four sample utang and four sample people who owe you to explore the app, then replace or clear both lists anytime.
 
 ## Run locally
@@ -51,7 +52,7 @@ The production build uses relative paths, so `dist/` can be hosted at a domain r
 
 ```bash
 npm run lint      # ESLint
-npm test          # 22 unit tests for dates, payments, projections, backups, receivables, calendar export, and theme preference
+npm test          # 32 unit tests for dates, payments, projections, backups, receivables, calendar export, theme preference, what-if simulation, and release notes
 npm run icons     # regenerate PWA icons from scripts/generate-icons.mjs
 ```
 
@@ -87,8 +88,18 @@ The generated service worker never activates a new version behind your back:
 - On load and whenever the installed app returns to the foreground, the app checks `sw.js` for a new build. When one finishes downloading, it waits (`installed`) while the current version keeps working.
 - The app shows the inline update bar with **Refresh**. Tapping **Refresh** tells the waiting worker to activate (`SKIP_WAITING`), reloads once the new worker takes control, and leaves the old cache cleaned up.
 - Dismissing the bar hides it for that session. The next new version shows it again, and a waiting update is announced again on the next app visit.
+- **Settings → What’s new** also has a **Refresh** button (useful if you dismissed the top bar or want to check again) and shows the release notes for the version you are on.
 - Because the page itself is network-first, opening the app online (or pressing Refresh) picks up the new HTML, JS, CSS, and fonts. Updates still work offline once downloaded; a first-ever download needs a connection.
 - The update bar is an inline `role="status"` banner inside the sticky top bar, not a toast or modal, so it stays visible without blocking payments or dialogs.
+
+### Release checklist
+
+For every update:
+
+1. Add a new entry at the top of `RELEASES` in `src/lib/releases.js` (version, date, short title, user-facing highlights) and keep `LATEST_RELEASE` pointing at the newest entry.
+2. Bump `version` in `package.json` (and the root entries in `package-lock.json`) to match.
+3. Update this README if behavior changed, then run `npm run lint`, `npm test`, and `npm run build`.
+4. Commit and push `main`; the GitHub Actions workflow deploys it. The installed app downloads the new build, shows the **Refresh** bar, and lists the new notes under **Settings → What’s new**.
 
 ## Data, privacy, and backups
 
@@ -124,6 +135,7 @@ The generated service worker never activates a new version behind your back:
 - **Receivables are separate from utang:** the Home dashboard, debt-free date, and Plan tab forecast only count utang; Sa Akin has its own summary and filters.
 - **Overall debt-free date:** the latest payoff date among active utang.
 - **Monthly forecast:** each simulated installment is placed in the calendar month of its planned payment date; overdue catch-up payments land in the current month.
+- **What-if simulator assumptions:** a one-time lump sum is applied **today** to the utang that would finish soonest, spilling any leftover to the next priority. Extra monthly amounts are added each month **after** scheduled installments and go to the utang that would finish soonest at that point. Overdue balances still catch up today, regular installments keep their due dates, freed-up minimums are not rolled over, and no interest or fees are added. With zero inputs the result matches the baseline plan and forecast exactly.
 - The monthly due total includes recurring monthly installments only, not one-time balances.
 - These are planning estimates, not lender statements. They do not calculate interest, penalties, or fees automatically — update the remaining balance or installment if your lender's schedule changes.
 
@@ -143,7 +155,7 @@ utang-tracker/
 │  ├─ styles.css                # light/dark design tokens, responsive layout, components
 │  ├─ components/               # modals (debts, receivables, payment, detail, settings), navigation, toast, small UI pieces
 │  ├─ pages/                    # HomePage, DebtsPage, ReceivablesPage, PlanPage
-│  └─ lib/                      # pure logic: dates, debts, receivables, storage, formatting, sample data, calendar, theme, service worker updates
+│  └─ lib/                      # pure logic: dates, debts, receivables, what-if simulation, releases, storage, formatting, sample data, calendar, theme, service worker updates
 ├─ index.html
 └─ vite.config.js               # Vite build + build-time service worker generation
 ```
@@ -154,6 +166,6 @@ utang-tracker/
 - Theme colors are CSS `light-dark()` tokens driven by `color-scheme`; an inline script maps the saved override onto `<meta name="color-scheme">` before first paint. Dark-mode text contrast meets WCAG AA (at least 4.5:1, with most text above 6:1), and dark borders, switches, and focus rings meet the 3:1 non-text contrast target.
 - Native `<dialog>` modals: bottom sheets on phones, centered cards from 560px up, with focus handling, Escape support, and dirty-form “Keep editing / Discard” prompts. Receivable forms and payment dialogs reuse the same patterns, including inline errors and focus on the first invalid field.
 - Four-tab bottom navigation (**Home, Utang, Sa Akin, Plan**), initials avatars for people who owe you, and a consistent status-chip system across both lists.
-- Touch-friendly controls, visible focus styles, skip link, reduced-motion support, and layouts checked from 320px phones up to desktop.
+- Touch-friendly controls, visible focus styles, skip link, reduced-motion support, and layouts checked from 320px phones up to desktop. Cards, filter chips, sliders, timeline progress bars, and bottom-sheet dialogs use natural press/focus feedback, tabular numerals for amounts, and compositor-friendly motion that is disabled under `prefers-reduced-motion`.
 - Toast confirmations stay visible until dismissed and offer **Undo** for destructive actions; update notices use an inline status bar instead so dialogs never stack over them.
 - Built following the repository's Modern Web Guidance notes for dialogs, forms, touch targets, persistent notifications, installable web apps, and dark mode.

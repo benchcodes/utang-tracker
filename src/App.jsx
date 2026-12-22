@@ -89,7 +89,9 @@ export default function App() {
   )
   const [updateReady, setUpdateReady] = useState(false)
   const [updateDismissed, setUpdateDismissed] = useState(false)
+  const [whatIf, setWhatIf] = useState({ monthlyExtra: '', lumpSum: '' })
   const mainRef = useRef(null)
+  const showUpdateBar = updateReady && !updateDismissed
 
   useEffect(() => {
     saveState(store)
@@ -571,10 +573,10 @@ export default function App() {
         Skip to content
       </a>
 
-      <div className="app" id="app-shell">
+      <div className={`app${showUpdateBar ? ' has-update-bar' : ''}`} id="app-shell">
         <TopBar
           onOpenSettings={openSettings}
-          updateReady={updateReady && !updateDismissed}
+          updateReady={showUpdateBar}
           onRefreshUpdate={applyServiceWorkerUpdate}
           onDismissUpdate={() => setUpdateDismissed(true)}
         />
@@ -593,6 +595,8 @@ export default function App() {
               onPay={openPay}
               onGoToDebts={goToDebts}
               onGoToPlan={() => changeTab('plan')}
+              onGoToReceivables={() => changeTab('receivables')}
+              receivablesSummary={receivablesSummary}
               onLoadSample={handleLoadSample}
             />
           )}
@@ -638,6 +642,8 @@ export default function App() {
               onOpenDebt={openDetail}
               onPay={openPay}
               onExportCalendar={handleCalendarFromPlan}
+              whatIf={whatIf}
+              onChangeWhatIf={setWhatIf}
             />
           )}
         </main>
@@ -711,6 +717,7 @@ export default function App() {
           hasActive={summary.activeCount > 0}
           theme={theme}
           systemDark={systemDark}
+          updateReady={updateReady}
           onClose={closeModal}
           onToggleHidden={toggleHidden}
           onChangeTheme={changeTheme}
@@ -719,6 +726,7 @@ export default function App() {
           onLoadSample={handleLoadSample}
           onClearAll={handleClearAll}
           onExportCalendar={exportCalendar}
+          onRefreshApp={applyServiceWorkerUpdate}
         />
       )}
       {confirm && (

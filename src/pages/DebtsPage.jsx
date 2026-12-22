@@ -88,11 +88,12 @@ function DebtCard({ debt, today, hidden, onOpenDebt, onPay }) {
 
       {!paid && (
         <p className="debt-due-line">
-          <span className={`due-text-${info.tone}`}>{info.label}</span>
-          <span className="due-sep" aria-hidden="true">
-            ·
+          <span className="debt-due-key">
+            {debt.nextDueDate < today ? 'Was due' : 'Next due'}
           </span>
-          <span>{formatLongDate(debt.nextDueDate)}</span>
+          <span className={`debt-due-date due-text-${info.tone}`}>
+            {formatLongDate(debt.nextDueDate)}
+          </span>
         </p>
       )}
 
@@ -160,10 +161,18 @@ export default function DebtsPage({
   else if (filter === 'paid') visible = paidDebts
   else visible = sortedDebts.filter((debt) => debt.type === filter)
 
+  const typeCounts = new Map()
+  for (const debt of debts) {
+    typeCounts.set(debt.type, (typeCounts.get(debt.type) ?? 0) + 1)
+  }
   const filters = [
-    { id: 'all', label: 'All' },
-    ...DEBT_TYPES.map((type) => ({ id: type.id, label: type.label })),
-    { id: 'paid', label: `Paid${paidCount > 0 ? ` (${paidCount})` : ''}` },
+    { id: 'all', label: 'All', count: debts.length },
+    ...DEBT_TYPES.map((type) => ({
+      id: type.id,
+      label: type.label,
+      count: typeCounts.get(type.id) ?? 0,
+    })),
+    { id: 'paid', label: 'Paid', count: paidCount },
   ]
   const activeFilter = filters.find((item) => item.id === filter)
   const filteredEmpty = debts.length > 0 && visible.length === 0
@@ -197,7 +206,8 @@ export default function DebtsPage({
                 aria-pressed={filter === item.id}
                 onClick={() => onFilterChange(item.id)}
               >
-                {item.label}
+                <span>{item.label}</span>
+                <span className="filter-count">{item.count}</span>
               </button>
             ))}
           </div>

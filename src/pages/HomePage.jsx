@@ -1,4 +1,4 @@
-import { formatDate, formatMonthYear, formatWeekdayLong, dueInfo } from '../lib/dates.js'
+import { addDays, formatDate, formatMonthYear, formatWeekdayLong, dueInfo } from '../lib/dates.js'
 import { DEBT_TYPES, defaultPaymentAmount, getType } from '../lib/debts.js'
 import { formatMoney, formatMoneyParts } from '../lib/format.js'
 import Icon from '../components/Icon.jsx'
@@ -12,14 +12,14 @@ function greetingForNow() {
   return 'Magandang gabi'
 }
 
-function HomeHeader({ today, hidden, debts, onToggleHidden }) {
+function HomeHeader({ today, hidden, hasAmounts, onToggleHidden }) {
   return (
     <header className="page-head home-head">
       <div>
         <p className="eyebrow">{formatWeekdayLong(today)}</p>
         <h1 className="greeting">{greetingForNow()}</h1>
       </div>
-      {debts.length > 0 && (
+      {hasAmounts && (
         <button
           type="button"
           className="eye-button"
@@ -31,6 +31,43 @@ function HomeHeader({ today, hidden, debts, onToggleHidden }) {
         </button>
       )}
     </header>
+  )
+}
+
+function AkinSnapshot({ summary, hidden, onOpen }) {
+  const hasEntries = summary.totalCount > 0
+  const allSettled = hasEntries && summary.activeCount === 0
+  return (
+    <button type="button" className="akin-card" onClick={onOpen}>
+      <span className="akin-icon" aria-hidden="true">
+        <Icon name="coins" size={22} />
+      </span>
+      <span className="akin-main">
+        <span className="akin-kicker">Sa Akin · may utang sa&apos;yo</span>
+        {hasEntries ? (
+          <>
+            <span
+              className="akin-value"
+              aria-label={hidden ? 'Total sa Akin hidden' : undefined}
+            >
+              {formatMoney(summary.totalRemaining, hidden)}
+            </span>
+            <span className="akin-meta">
+              {allSettled ? 'Lahat bayad na' : `${summary.activeCount} may balanse pa`} ·{' '}
+              {summary.settledCount} bayad na
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="akin-value akin-value-empty">Wala pang nakalista</span>
+            <span className="akin-meta">I-track ang mga taong may utang sa&apos;yo</span>
+          </>
+        )}
+      </span>
+      <span className="akin-arrow" aria-hidden="true">
+        <Icon name="chevronRight" size={19} />
+      </span>
+    </button>
   )
 }
 
@@ -115,6 +152,7 @@ function Welcome({ onAdd, onLoadSample }) {
 export default function HomePage({
   debts,
   summary,
+  receivablesSummary,
   today,
   hidden,
   onToggleHidden,
@@ -123,13 +161,30 @@ export default function HomePage({
   onPay,
   onGoToDebts,
   onGoToPlan,
+  onGoToReceivables,
   onLoadSample,
 }) {
+  const hasAmounts = debts.length > 0 || (receivablesSummary?.totalCount ?? 0) > 0
+  const akinSummary = receivablesSummary ?? {
+    totalRemaining: 0,
+    totalCount: 0,
+    activeCount: 0,
+    settledCount: 0,
+  }
+
   if (debts.length === 0) {
     return (
       <div className="page">
-        <HomeHeader today={today} hidden={hidden} debts={debts} onToggleHidden={onToggleHidden} />
+        <HomeHeader
+          today={today}
+          hidden={hidden}
+          hasAmounts={hasAmounts}
+          onToggleHidden={onToggleHidden}
+        />
         <Welcome onAdd={onAdd} onLoadSample={onLoadSample} />
+        {akinSummary.totalCount > 0 && (
+          <AkinSnapshot summary={akinSummary} hidden={hidden} onOpen={onGoToReceivables} />
+        )}
       </div>
     )
   }
@@ -137,13 +192,25 @@ export default function HomePage({
   const allPaid = summary.activeCount === 0
   const parts = formatMoneyParts(summary.totalRemaining, hidden)
   const active = summary.activeItems
-  const dueSoon = active.slice(0, 4)
+  const weekEnd = addDays(today, 7)
+  const weekItems = active.filter(
+    ({ debt }) => debt.nextDueDate >= today && debt.nextDueDate <= weekEnd,
+  )
+  const weekIds = new Set(weekItems.map(({ debt }) => debt.id))
+  const laterItems = active.filter(({ debt }) => !weekIds.has(debt.id))
+  const dueSoon = (weekItems.length > 0 ? laterItems : active).slice(0, 4)
+  const weekTotal = weekItems.reduce((sum, { debt }) => sum + defaultPaymentAmount(debt), 0)
   const monthlyCount = active.filter((item) => item.debt.frequency === 'monthly').length
   const closest = summary.closestToDone
 
   return (
     <div className="page">
-      <HomeHeader today={today} hidden={hidden} debts={debts} onToggleHidden={onToggleHidden} />
+      <HomeHeader
+        today={today}
+        hidden={hidden}
+        hasAmounts={hasAmounts}
+        onToggleHidden={onToggleHidden}
+      />
 
       <section className={`hero${allPaid ? ' hero-paid' : ''}`} aria-labelledby="hero-title">
         <div className="hero-orb" aria-hidden="true" />
@@ -241,13 +308,84 @@ export default function HomePage({
       )}
 
       {active.length > 0 && (
+        <section className="section week-section" aria-labelledby="week-title">
+          <div className="section-head">
+            <div>
+              <h2 id="week-title" className="section-title">
+                Due this week
+              </h2>
+              <p className="section-sub">
+                {weekItems.length > 0
+                  ? `Next 7 days · ${weekItems.length} payment${weekItems.length === 1 ? '' : 's'} · ${formatMoney(weekTotal, hidden)}`
+                  : 'Next 7 days · walang due'}
+              </p>
+            </div>
+            <button type="button" className="text-button" onClick={onGoToPlan}>
+              Plan
+              <Icon name="chevronRight" size={16} />
+            </button>
+          </div>
+
+          {weekItems.length > 0 ? (
+            <ul className="week-strip" aria-label="Payments due in the next 7 days">
+              {weekItems.map(({ debt }) => {
+                const info = dueInfo(debt.nextDueDate, today)
+                const amount = defaultPaymentAmount(debt)
+                return (
+                  <li key={debt.id} className={`week-card week-card-${info.tone}`}>
+                    <button
+                      type="button"
+                      className="week-card-main"
+                      aria-label={`View details for ${debt.name}, ${info.label}`}
+                      onClick={() => onOpenDebt(debt.id)}
+                    >
+                      <span className="week-date-line">
+                        {formatDate(debt.nextDueDate, {
+                          weekday: 'short',
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </span>
+                      <span className="week-name">{debt.name}</span>
+                      <span className="week-amount">{formatMoney(amount, hidden)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-pay button-sm week-pay"
+                      aria-label={`Record payment for ${debt.name}`}
+                      onClick={() => onPay(debt.id)}
+                    >
+                      Pay
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="week-clear">
+              <span className="week-clear-icon" aria-hidden="true">
+                <Icon name="check" size={16} />
+              </span>
+              Walang due sa susunod na 7 araw. Breathing room muna.
+            </p>
+          )}
+        </section>
+      )}
+
+      <AkinSnapshot summary={akinSummary} hidden={hidden} onOpen={onGoToReceivables} />
+
+      {dueSoon.length > 0 && (
         <section className="section" aria-labelledby="due-soon-title">
           <div className="section-head">
             <div>
               <h2 id="due-soon-title" className="section-title">
-                Due soon
+                {weekItems.length > 0 ? 'Up next' : 'Due soon'}
               </h2>
-              <p className="section-sub">Your next payments, sorted by date.</p>
+              <p className="section-sub">
+                {weekItems.length > 0
+                  ? 'Pagkatapos ng linggong ito, sorted by date.'
+                  : 'Your next payments, sorted by date.'}
+              </p>
             </div>
             <button type="button" className="text-button" onClick={onGoToPlan}>
               Plan
