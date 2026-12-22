@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { formatDate, formatMonthKey, formatMonthYear } from '../lib/dates.js'
+import { diffDays, formatDate, formatMonthKey, formatMonthYear } from '../lib/dates.js'
 import { getType } from '../lib/debts.js'
 import {
   formatAmountInput,
@@ -13,6 +13,14 @@ import ProgressBar from '../components/ProgressBar.jsx'
 import TypeTile from '../components/TypeTile.jsx'
 
 const MONTHS_PREVIEW = 6
+const FAR_PAYOFF_DAYS = 36_600
+
+function formatPayoffMonth(iso, today, options, shortLabel = false) {
+  if (iso && today && diffDays(today, iso) > FAR_PAYOFF_DAYS) {
+    return shortLabel ? '100+ yrs' : '100+ years'
+  }
+  return formatMonthYear(iso, options)
+}
 
 function parseWhatIfAmount(raw) {
   const text = String(raw ?? '').trim()
@@ -53,6 +61,7 @@ function WhatIfSimulator({
   lumpValue,
   whatIfActive,
   hidden,
+  today,
 }) {
   const monthlyMax = Math.max(5000, Math.ceil(monthlyValue / 1000) * 1000)
   const monthlySliderValue = Math.min(monthlyValue, monthlyMax)
@@ -209,10 +218,10 @@ function WhatIfSimulator({
                 <p className="whatif-outcome-date">
                   {simulation.isDebtFreeToday
                     ? 'Ngayon na'
-                    : formatMonthYear(simulation.debtFreeDate)}
+                    : formatPayoffMonth(simulation.debtFreeDate, today)}
                 </p>
                 <p className="whatif-outcome-sub">
-                  Base: {formatMonthYear(simulation.baselineDebtFreeDate)} ·{' '}
+                  Base: {formatPayoffMonth(simulation.baselineDebtFreeDate, today)} ·{' '}
                   {simulation.isDebtFreeToday
                     ? 'buo nang bayad sa what-if na ito'
                     : `${simulation.countdown} from today`}
@@ -320,6 +329,8 @@ export default function PlanPage({
   const visibleMonths = showAllMonths ? displayForecast : displayForecast.slice(0, MONTHS_PREVIEW)
   const maxForecastTotal = Math.max(1, ...displayForecast.map((bucket) => bucket.total))
   const todayDebtFree = whatIfActive && simulation.debtFreeDate <= today
+  const displayLong =
+    Boolean(displayDebtFreeDate) && diffDays(today, displayDebtFreeDate) > FAR_PAYOFF_DAYS
 
   return (
     <div className="page">
@@ -380,14 +391,16 @@ export default function PlanPage({
               {whatIfActive ? 'Debt-free by · What-if' : 'Debt-free by'}
             </p>
             <p className="plan-date">
-              {todayDebtFree ? 'Ngayon na' : formatMonthYear(displayDebtFreeDate)}
+              {todayDebtFree ? 'Ngayon na' : formatPayoffMonth(displayDebtFreeDate, today)}
             </p>
             <p className="plan-countdown">
-              {whatIfActive
-                ? todayDebtFree
-                  ? 'Buo nang bayad sa what-if na ito.'
-                  : `${simulation.countdown} from today · with extra`
-                : `${summary.countdown} from today · if you pay on time`}
+              {displayLong
+                ? 'Check monthly installments'
+                : whatIfActive
+                  ? todayDebtFree
+                    ? 'Buo nang bayad sa what-if na ito.'
+                    : `${simulation.countdown} from today · with extra`
+                  : `${summary.countdown} from today · if you pay on time`}
             </p>
             <div className="plan-stats">
               <div>
@@ -427,6 +440,7 @@ export default function PlanPage({
             lumpValue={lumpValue}
             whatIfActive={whatIfActive}
             hidden={hidden}
+            today={today}
           />
 
           <section className="section" aria-labelledby="order-title">
@@ -498,7 +512,12 @@ export default function PlanPage({
                             </span>
                           )}
                           <span className="timeline-date">
-                            {formatMonthYear(item.finalDate, { month: 'short', year: 'numeric' })}
+                            {formatPayoffMonth(
+                              item.finalDate,
+                              today,
+                              { month: 'short', year: 'numeric' },
+                              true,
+                            )}
                           </span>
                         </span>
                       </div>

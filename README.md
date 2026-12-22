@@ -18,7 +18,7 @@ It is a standalone installable PWA in this folder. All data stays on your device
 - **Payment history** — view all payments per utang or per person, with date and note, delete a payment (its amount goes back to the remaining balance), and undo it from the toast. Deleting an entry and clearing all data can also be undone from the toast.
 - **Plan tab** — debt-free month and countdown, payoff order (soonest finish first) with progress bars, and a month-by-month payment forecast with relative amount bars and payment counts. Overdue utang is flagged and planned as a catch-up payment today.
 - **What-if simulator** — on the Plan tab, try an extra payment every month and/or a one-time lump sum using the text inputs or native sliders. The Plan hero, payoff order (with `−N mo` / `−N d` badges), and monthly forecast update live to show the new debt-free date, savings, and extra payments applied. Inputs stay ephemeral (not saved to `localStorage` or backups), can be reset with one tap, and amounts are masked when **Hide amounts** is on.
-- **Payoff projections** — every active utang gets a payoff date and the latest one becomes your overall debt-free date.
+- **Payoff projections** — every active utang gets a payoff date and the latest one becomes your overall debt-free date. The add/edit form previews the estimated payments left and debt-free month, and flags installments that would take over 100 years so tiny or mistyped amounts are caught before saving.
 - **Dark mode** — follows your device by default, or force **System / Light / Dark** in Settings. Your choice is applied before first paint (no theme flash), stays in sync across open tabs, and updates the browser `theme-color` to match.
 - **Privacy** — hide amounts on Home, Utang, and Sa Akin with the eye button or the Settings switch. What-if inputs and simulated totals are masked too. Free-text notes are not masked, so avoid writing amounts there if you share your screen.
 - **Backup & restore** — export a JSON backup of your utang, may utang sa akin, and payment history, then import it on the same or another device. Invalid files show a clear inline error.
@@ -52,7 +52,7 @@ The production build uses relative paths, so `dist/` can be hosted at a domain r
 
 ```bash
 npm run lint      # ESLint
-npm test          # 33 unit tests for dates, payments, projections, backups, receivables, calendar export, theme preference, what-if simulation, and release notes
+npm test          # 36 unit tests for dates, payments, projections, backups, receivables, calendar export, theme preference, what-if simulation, amount input parsing, and release notes
 npm run icons     # regenerate PWA icons from scripts/generate-icons.mjs
 ```
 
@@ -130,6 +130,8 @@ For every update:
 - **Due states:** overdue (before today), today, soon (within 7 days), upcoming, or paid.
 - **Monthly installments:** recording a payment equal to at least one installment advances the next due date by the installments covered (for example, ₱3,000 on a ₱1,500 installment moves it two months). A final payment that clears the balance marks the utang paid. Payments smaller than one installment reduce the balance without moving the due date.
 - **Month-end anchors:** monthly due dates keep the day they were created with (e.g. the 31st), clamped to the last day of shorter months, then restored when a month has that day again.
+- **Monthly due total:** recurring monthly installments only, not one-time balances. Each active utang contributes at most its remaining balance, so a final smaller installment is counted correctly.
+- **Amount inputs:** accept plain numbers, comma or dot thousands separators (`1,500`, `1.500`, `1.500.000`), and `k` shorthand (`1.5k` = ₱1,500). A monthly installment that would take more than 100 years to finish is flagged and blocked until corrected.
 - **Payoff date:** calculated by spreading the remaining balance across the installment amount, starting from the next due date. If the utang is overdue, the plan assumes you catch up **today** and then pay on each monthly due date. One-time utang finishes on its due date (or today if overdue).
 - **Sa Akin due states:** an entry can have no due date (**Walang due**), or a plain `YYYY-MM-DD` due date that shows overdue, today, or soon. Payment dates default to today and cannot be in the future; recording a payment reduces the remaining balance, and deleting a payment or undoing it adds the amount back.
 - **Sa Akin monthly payment:** optional and separate from the due date. When set, **Record payment** starts with that amount, the quick chips include **Monthly**, the card and detail view show it, and the detail view estimates how many monthly payments remain. Recording a payment does not advance the due date automatically; update the due date when you agree on a new one. The Sa Akin summary adds up expected monthly collections from active entries with a monthly payment (capped at each remaining balance).
@@ -137,7 +139,6 @@ For every update:
 - **Overall debt-free date:** the latest payoff date among active utang.
 - **Monthly forecast:** each simulated installment is placed in the calendar month of its planned payment date; overdue catch-up payments land in the current month.
 - **What-if simulator assumptions:** a one-time lump sum is applied **today** to the utang that would finish soonest, spilling any leftover to the next priority. Extra monthly amounts are added each month **after** scheduled installments and go to the utang that would finish soonest at that point. Overdue balances still catch up today, regular installments keep their due dates, freed-up minimums are not rolled over, and no interest or fees are added. With zero inputs the result matches the baseline plan and forecast exactly.
-- The monthly due total includes recurring monthly installments only, not one-time balances.
 - These are planning estimates, not lender statements. They do not calculate interest, penalties, or fees automatically — update the remaining balance or installment if your lender's schedule changes.
 
 ## Project structure

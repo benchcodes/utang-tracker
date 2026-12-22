@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { addDays, isISODate, parseISODate } from '../lib/dates.js'
-import { DEBT_TYPES, validateDebtInput } from '../lib/debts.js'
+import { addDays, formatMonthYear, isISODate, parseISODate } from '../lib/dates.js'
+import {
+  DEBT_TYPES,
+  isLongPayoff,
+  projectPayoff,
+  validateDebtInput,
+} from '../lib/debts.js'
 import { formatAmountInput, parseAmountInput, sanitizeAmountInput } from '../lib/format.js'
 import Icon from '../components/Icon.jsx'
 import Modal from '../components/Modal.jsx'
@@ -175,6 +180,26 @@ export default function DebtFormModal({ debt = null, today, onClose, onSave }) {
   }
 
   const hasErrors = Object.keys(errors).length > 0
+  const previewValues = valuesFromForm()
+  const previewPlan =
+    form.frequency === 'monthly' &&
+    Number.isFinite(previewValues.remainingBalance) &&
+    previewValues.remainingBalance > 0 &&
+    Number.isFinite(previewValues.monthlyPayment) &&
+    previewValues.monthlyPayment > 0 &&
+    isISODate(form.nextDueDate)
+      ? projectPayoff(
+          {
+            remainingBalance: previewValues.remainingBalance,
+            monthlyPayment: previewValues.monthlyPayment,
+            frequency: 'monthly',
+            nextDueDate: form.nextDueDate,
+            anchorDay: parseISODate(form.nextDueDate).day,
+          },
+          today,
+        )
+      : null
+  const previewLong = previewPlan ? isLongPayoff(previewPlan) : false
 
   return (
     <Modal
@@ -431,6 +456,20 @@ export default function DebtFormModal({ debt = null, today, onClose, onSave }) {
               </p>
             </div>
           </div>
+
+          {previewPlan && (
+            <p
+              className={`field-hint payoff-preview${previewLong ? ' payoff-preview-warn' : ''}`}
+              role={previewLong ? 'status' : undefined}
+            >
+              <Icon name={previewLong ? 'alert' : 'info'} size={15} />
+              <span>
+                {previewLong
+                  ? `≈ ${previewPlan.paymentsLeft.toLocaleString('en-PH')} payments · over ${Math.floor(previewPlan.paymentsLeft / 12)} years. Check the monthly installment.`
+                  : `≈ ${previewPlan.paymentsLeft} payment${previewPlan.paymentsLeft === 1 ? '' : 's'} · debt-free by ${formatMonthYear(previewPlan.finalDate, { month: 'short', year: 'numeric' })}`}
+              </span>
+            </p>
+          )}
 
           <div className="field">
             <label htmlFor="debt-notes" className="field-label">

@@ -14,14 +14,16 @@ import {
   todayISO,
   toISODate,
 } from './dates.js'
-import { round2 } from './format.js'
+import { formatAmountInput, parseAmountInput, round2, sanitizeAmountInput } from './format.js'
 import {
+  MAX_PAYOFF_MONTHS,
   applyPayment,
   buildForecast,
   createDebt,
   defaultPaymentAmount,
   editDebt,
   getDebtStatus,
+  isLongPayoff,
   isPaid,
   normalizeDebts,
   paymentsLeft,
@@ -268,6 +270,75 @@ test('overdue forecast catches up in the current month and summary flags it', ()
   assert.equal(forecast[0].total, 1000)
   assert.equal(forecast[0].items[0].isLast, false)
   assert.equal(forecast[1].total, 1000)
+})
+
+test('amount inputs understand thousands separators and k shorthand', () => {
+  assert.equal(sanitizeAmountInput('1,500'), '1500')
+  assert.equal(sanitizeAmountInput('1.500'), '1500')
+  assert.equal(sanitizeAmountInput('1.500.000'), '1500000')
+  assert.equal(sanitizeAmountInput('1,500.50'), '1500.50')
+  assert.equal(sanitizeAmountInput('1.500,50'), '1500.50')
+  assert.equal(sanitizeAmountInput('1.5k'), '1500')
+  assert.equal(sanitizeAmountInput('5k'), '5000')
+  assert.equal(sanitizeAmountInput('0.500'), '0.50')
+  assert.equal(sanitizeAmountInput('₱1,500'), '1500')
+  assert.equal(sanitizeAmountInput('abc'), '')
+  assert.equal(parseAmountInput('1,500'), 1500)
+  assert.equal(parseAmountInput('1.500'), 1500)
+  assert.equal(parseAmountInput('1.5k'), 1500)
+  assert.equal(parseAmountInput('₱1,500.50'), 1500.5)
+  assert.equal(parseAmountInput('1.'), 1)
+  assert.ok(Number.isNaN(parseAmountInput('abc')))
+  assert.equal(formatAmountInput(1500), '1500')
+})
+
+test('validation flags installments that would take over 100 years', () => {
+  const errors = validateDebtInput({
+    name: 'Loan',
+    totalAmount: 10000,
+    remainingBalance: 10000,
+    frequency: 'monthly',
+    monthlyPayment: 1,
+    nextDueDate: '2027-08-21',
+  })
+  assert.match(errors.monthlyPayment, /over 833 years/)
+
+  const ok = validateDebtInput({
+    name: 'Loan',
+    totalAmount: 10000,
+    remainingBalance: 10000,
+    frequency: 'monthly',
+    monthlyPayment: 10,
+    nextDueDate: '2027-08-21',
+  })
+  assert.equal(ok.monthlyPayment, undefined)
+  assert.equal(isLongPayoff({ done: false, paymentsLeft: MAX_PAYOFF_MONTHS + 1 }), true)
+})
+
+test('monthly due caps the final installment at the remaining balance', () => {
+  const almostDone = debt({
+    totalAmount: 5000,
+    remainingBalance: 500,
+    monthlyPayment: 1000,
+  })
+  const regular = debt({
+    id: 'debt_regular',
+    totalAmount: 5000,
+    remainingBalance: 2000,
+    monthlyPayment: 1000,
+  })
+  const summary = summarizeDebts([almostDone, regular], TODAY)
+  assert.equal(summary.monthlyCommitment, 1500)
+  assert.equal(summary.unrealisticCount, 0)
+
+  const tiny = debt({
+    id: 'debt_tiny',
+    totalAmount: 10000,
+    remainingBalance: 10000,
+    monthlyPayment: 1,
+    nextDueDate: '2027-08-21',
+  })
+  assert.equal(summarizeDebts([tiny], TODAY).unrealisticCount, 1)
 })
 
 test('normalization survives messy imports and drops invalid entries', () => {

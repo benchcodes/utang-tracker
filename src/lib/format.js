@@ -31,25 +31,103 @@ export function formatAmountInput(value) {
   return Number.isInteger(number) ? String(number) : number.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')
 }
 
+function splitAmount(text) {
+  const cleaned = String(text ?? '').replace(/[^\d.,]/g, '')
+  if (!cleaned) return null
+
+  const hasComma = cleaned.includes(',')
+  const hasDot = cleaned.includes('.')
+
+  if (hasComma && hasDot) {
+    const lastComma = cleaned.lastIndexOf(',')
+    const lastDot = cleaned.lastIndexOf('.')
+    const decimalSep = lastComma > lastDot ? ',' : '.'
+    const groupSep = decimalSep === ',' ? '.' : ','
+    const index = cleaned.lastIndexOf(decimalSep)
+    const whole = cleaned.slice(0, index).split(groupSep).join('').replace(/\D/g, '')
+    const decimals = cleaned.slice(index + 1).replace(/\D/g, '')
+    return { whole, decimals, trailingDot: false }
+  }
+
+  const separator = hasComma ? ',' : hasDot ? '.' : null
+  if (!separator) return { whole: cleaned.replace(/\D/g, ''), decimals: null, trailingDot: false }
+
+  const parts = cleaned.split(separator)
+  const last = parts.at(-1) ?? ''
+
+  if (parts.length > 2) {
+    const groupsAreThousands = parts.slice(1).every((part) => part.length === 3)
+    if (groupsAreThousands) {
+      return { whole: parts.join('').replace(/\D/g, ''), decimals: null, trailingDot: false }
+    }
+    if (last.length <= 2) {
+      return {
+        whole: parts.slice(0, -1).join('').replace(/\D/g, ''),
+        decimals: last,
+        trailingDot: false,
+      }
+    }
+    return { whole: parts.join('').replace(/\D/g, ''), decimals: null, trailingDot: false }
+  }
+
+  const before = parts[0] ?? ''
+  if (separator === '.') {
+    if (!before) return { whole: '0', decimals: last, trailingDot: false }
+    if (last.length === 3 && before !== '0') {
+      return { whole: `${before}${last}`, decimals: null, trailingDot: false }
+    }
+    if (last.length === 0) return { whole: before, decimals: null, trailingDot: true }
+    return { whole: before, decimals: last, trailingDot: false }
+  }
+
+  // Comma: thousands grouping in the Philippines, but also accept a decimal
+  // comma when the user pastes values such as "1,5".
+  if (last.length === 3 && before !== '0') {
+    return { whole: `${before}${last}`, decimals: null, trailingDot: false }
+  }
+  if (last.length === 0) return { whole: before, decimals: null, trailingDot: false }
+  if (last.length <= 2) return { whole: before || '0', decimals: last, trailingDot: false }
+  return { whole: `${before}${last}`.replace(/\D/g, ''), decimals: null, trailingDot: false }
+}
+
+function canonicalAmount(text, { keepTrailingDot = false } = {}) {
+  const parts = splitAmount(text)
+  if (!parts) return ''
+  const whole = parts.whole.slice(0, 12)
+  if (parts.decimals === null) {
+    if (parts.trailingDot && keepTrailingDot) return `${whole || '0'}.`
+    return whole
+  }
+  return `${whole || '0'}.${parts.decimals.slice(0, 2)}`
+}
+
 /** Allows digits and one decimal point with at most two decimal places. */
 export function sanitizeAmountInput(raw) {
-  const cleaned = String(raw ?? '')
-    .replace(/,/g, '')
-    .replace(/[^\d.]/g, '')
-  const dot = cleaned.indexOf('.')
-  if (dot === -1) return cleaned.slice(0, 12)
-  const whole = cleaned.slice(0, dot).replace(/\./g, '').slice(0, 12)
-  const decimals = cleaned
-    .slice(dot + 1)
-    .replace(/\./g, '')
-    .slice(0, 2)
-  return `${whole || '0'}.${decimals}`
+  const text = String(raw ?? '').trim()
+  if (!text) return ''
+  const hasK = /[kK]$/.test(text)
+  const body = hasK ? text.slice(0, -1) : text
+  const canonical = canonicalAmount(body, { keepTrailingDot: true })
+  if (!canonical) return ''
+  if (!hasK) return canonical
+
+  const value = Number(canonical.endsWith('.') ? canonical.slice(0, -1) : canonical)
+  if (!Number.isFinite(value)) return canonical
+  return formatAmountInput(round2(value * 1000))
 }
 
 export function parseAmountInput(raw) {
   const text = String(raw ?? '').trim()
-  if (!/^\d+(\.\d{1,2})?$/.test(text)) return NaN
-  return round2(Number(text))
+  if (!text) return NaN
+  if (!/^[₱P]?\s*[\d.,\s]+[kK]?$/.test(text)) return NaN
+  const canonical = canonicalAmount(text.replace(/[kK]$/, ''))
+  if (!canonical) return NaN
+  const normalized = canonical.endsWith('.') ? canonical.slice(0, -1) : canonical
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return NaN
+  const value = Number(normalized)
+  if (!Number.isFinite(value)) return NaN
+  const multiplier = /[kK]$/.test(text) ? 1000 : 1
+  return round2(value * multiplier)
 }
 
 export function clamp(value, min, max) {

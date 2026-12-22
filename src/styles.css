@@ -2636,6 +2636,23 @@ dd {
   margin-top: -2px;
 }
 
+.payoff-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: -2px;
+}
+
+.payoff-preview svg {
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.payoff-preview-warn {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
 .field-error {
   display: flex;
   align-items: flex-start;

@@ -1,5 +1,5 @@
 import { dueInfo, formatDate, formatMonthYear, humanizeUntil } from '../lib/dates.js'
-import { getType, isPaid, projectPayoff } from '../lib/debts.js'
+import { getType, isLongPayoff, isPaid, projectPayoff } from '../lib/debts.js'
 import { formatMoney } from '../lib/format.js'
 import Icon from '../components/Icon.jsx'
 import Modal from '../components/Modal.jsx'
@@ -20,6 +20,7 @@ export default function DetailModal({
   const typeInfo = getType(debt.type)
   const info = dueInfo(debt.nextDueDate, today)
   const plan = projectPayoff(debt, today)
+  const longPayoff = !paid && isLongPayoff(plan)
   const percentPaid =
     debt.totalAmount > 0
       ? Math.min(100, Math.max(0, ((debt.totalAmount - debt.remainingBalance) / debt.totalAmount) * 100))
@@ -79,7 +80,9 @@ export default function DetailModal({
               {paid
                 ? 'All payments logged'
                 : debt.frequency === 'monthly'
-                  ? `${plan.paymentsLeft} payment${plan.paymentsLeft === 1 ? '' : 's'} left`
+                  ? longPayoff
+                    ? 'Check monthly installment'
+                    : `${plan.paymentsLeft} payment${plan.paymentsLeft === 1 ? '' : 's'} left`
                   : 'Single payment due'}
             </dd>
           </div>
@@ -89,10 +92,16 @@ export default function DetailModal({
             <dd className="detail-cell-value">
               {paid
                 ? 'Done'
-                : formatMonthYear(plan.finalDate, { month: 'short', year: 'numeric' })}
+                : longPayoff
+                  ? '100+ years'
+                  : formatMonthYear(plan.finalDate, { month: 'short', year: 'numeric' })}
             </dd>
             <dd className="detail-cell-note">
-              {paid ? 'Congratulations!' : `${humanizeUntil(today, plan.finalDate)} · if on time`}
+              {paid
+                ? 'Congratulations!'
+                : longPayoff
+                  ? 'Check monthly installment'
+                  : `${humanizeUntil(today, plan.finalDate)} · if on time`}
             </dd>
           </div>
 

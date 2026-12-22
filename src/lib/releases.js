@@ -6,6 +6,16 @@
  */
 export const RELEASES = [
   {
+    version: '1.2.1',
+    date: '2026-12-22',
+    title: 'Mas tumpak na debt-free date at monthly due',
+    highlights: [
+      'Inaayos ang pagbasa ng amounts tulad ng 1,500, 1.500, at 1.5k para hindi maliit na halaga ang ma-save sa monthly installment.',
+      'Ang Monthly due total ay sumusunod na sa aktwal na natitirang balanse ng bawat utang, kasama ang huling installment.',
+      'May live payoff preview at warning na sa Add/Edit utang kapag aabot ng 100+ years ang installment, at hindi na nagpapakita ng absurdong taon gaya ng 2193.',
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-12-22',
     title: 'Monthly payment sa Sa Akin',

@@ -18,6 +18,12 @@ export const DEBT_TYPES = [
 
 export const DEBT_TYPE_MAP = Object.fromEntries(DEBT_TYPES.map((type) => [type.id, type]))
 
+export const MAX_PAYOFF_MONTHS = 1200
+
+export function isLongPayoff(plan) {
+  return Boolean(plan && !plan.done && plan.paymentsLeft > MAX_PAYOFF_MONTHS)
+}
+
 export function getType(typeId) {
   return DEBT_TYPE_MAP[typeId] ?? DEBT_TYPE_MAP.other
 }
@@ -63,6 +69,12 @@ export function validateDebtInput(input) {
     const monthly = Number(input.monthlyPayment)
     if (!Number.isFinite(monthly) || monthly <= 0) {
       errors.monthlyPayment = 'Enter the monthly installment amount.'
+    } else if (Number.isFinite(remaining) && remaining > 0) {
+      const months = Math.ceil((remaining - 0.004) / monthly)
+      if (months > MAX_PAYOFF_MONTHS) {
+        const years = Math.floor(months / 12)
+        errors.monthlyPayment = `That installment would take over ${years} years to finish. Check the amount.`
+      }
     }
   }
 
@@ -329,6 +341,7 @@ export function summarizeDebts(debts, today) {
   let totalRemaining = 0
   let monthlyCommitment = 0
   let paidCount = 0
+  let unrealisticCount = 0
   const activeItems = []
 
   for (const debt of debts) {
@@ -338,8 +351,10 @@ export function summarizeDebts(debts, today) {
       paidCount += 1
       continue
     }
-    if (debt.frequency === 'monthly') monthlyCommitment += debt.monthlyPayment
-    activeItems.push({ debt, projection: projectPayoff(debt, today) })
+    if (debt.frequency === 'monthly') monthlyCommitment += defaultPaymentAmount(debt)
+    const projection = projectPayoff(debt, today)
+    if (isLongPayoff(projection)) unrealisticCount += 1
+    activeItems.push({ debt, projection })
   }
 
   totalAmount = round2(totalAmount)
@@ -378,6 +393,7 @@ export function summarizeDebts(debts, today) {
     monthlyCommitment: round2(monthlyCommitment),
     activeCount: activeItems.length,
     paidCount,
+    unrealisticCount,
     debtFreeDate,
     countdown: debtFreeDate ? humanizeUntil(today, debtFreeDate) : null,
     closestToDone,

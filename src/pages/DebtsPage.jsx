@@ -6,6 +6,7 @@ import {
 import {
   DEBT_TYPES,
   getType,
+  isLongPayoff,
   isPaid,
   projectPayoff,
 } from '../lib/debts.js'
@@ -53,7 +54,9 @@ function DebtCard({ debt, today, hidden, onOpenDebt, onPay }) {
       : 0
   const doneLabel = paid
     ? 'Paid off'
-    : formatMonthYear(plan.finalDate, { month: 'short', year: 'numeric' })
+    : isLongPayoff(plan)
+      ? '100+ years'
+      : formatMonthYear(plan.finalDate, { month: 'short', year: 'numeric' })
 
   return (
     <li className={`debt-card${paid ? ' debt-card-paid' : ''}`}>

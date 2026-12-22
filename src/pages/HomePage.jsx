@@ -275,8 +275,16 @@ export default function HomePage({
             <div className="hero-stats">
               <div>
                 <span className="hero-stat-label">Debt-free by</span>
-                <span className="hero-stat-value">{formatMonthYear(summary.debtFreeDate)}</span>
-                <span className="hero-stat-note">{summary.countdown} · if on time</span>
+                <span className="hero-stat-value">
+                  {summary.unrealisticCount > 0
+                    ? '100+ years'
+                    : formatMonthYear(summary.debtFreeDate)}
+                </span>
+                <span className="hero-stat-note">
+                  {summary.unrealisticCount > 0
+                    ? 'Check monthly installments'
+                    : `${summary.countdown} · if on time`}
+                </span>
               </div>
               <div>
                 <span className="hero-stat-label">Monthly due</span>
