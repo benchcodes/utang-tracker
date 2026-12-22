@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatDate, isISODate } from '../lib/dates.js'
 import { formatAmountInput, formatMoney, parseAmountInput, round2, sanitizeAmountInput } from '../lib/format.js'
-import { receivableDueInfo } from '../lib/receivables.js'
+import { defaultReceivablePayment, receivableDueInfo } from '../lib/receivables.js'
 import Icon from '../components/Icon.jsx'
 import Modal from '../components/Modal.jsx'
 
 function quickOptionsFor(receivable) {
   const remaining = round2(receivable.remainingBalance)
+  const monthly = round2(receivable.monthlyPayment ?? 0)
   const half = round2(remaining / 2)
   const options = []
-  if (half > 0 && half < remaining - 0.004) {
+  if (monthly > 0 && monthly < remaining - 0.004) {
+    options.push({ id: 'monthly', label: 'Monthly', value: monthly })
+  }
+  if (half > 0 && half < remaining - 0.004 && (!monthly || half !== monthly)) {
     options.push({ id: 'half', label: 'Half balance', value: half })
   }
   options.push({ id: 'full', label: 'Full balance', value: remaining })
@@ -17,7 +21,7 @@ function quickOptionsFor(receivable) {
 }
 
 export default function ReceivablePaymentModal({ receivable, today, onClose, onSubmit }) {
-  const initialAmount = formatAmountInput(receivable.remainingBalance)
+  const initialAmount = formatAmountInput(defaultReceivablePayment(receivable))
   const [amount, setAmount] = useState(initialAmount)
   const [date, setDate] = useState(today)
   const [note, setNote] = useState('')
@@ -242,6 +246,14 @@ export default function ReceivablePaymentModal({ receivable, today, onClose, onS
                 </button>
               ))}
             </div>
+
+            {receivable.monthlyPayment > 0 && (
+              <p className="field-hint">
+                Naka-set ang monthly payment na{' '}
+                <strong>{formatMoney(receivable.monthlyPayment)}</strong>. Pwede mo pa ring
+                baguhin ang amount.
+              </p>
+            )}
 
             {newBalance !== null && (
               <p className={`pay-preview${willSettle ? ' pay-preview-done' : ''}`} role="status">

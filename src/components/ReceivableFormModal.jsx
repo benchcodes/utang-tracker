@@ -5,7 +5,7 @@ import { formatAmountInput, parseAmountInput, sanitizeAmountInput } from '../lib
 import Icon from '../components/Icon.jsx'
 import Modal from '../components/Modal.jsx'
 
-const FIELD_ORDER = ['name', 'totalAmount', 'remainingBalance', 'dueDate']
+const FIELD_ORDER = ['name', 'totalAmount', 'remainingBalance', 'monthlyPayment', 'dueDate']
 
 function FieldError({ id, message }) {
   if (!message) return null
@@ -23,6 +23,10 @@ export default function ReceivableFormModal({ receivable = null, onClose, onSave
     name: receivable?.name ?? '',
     totalAmount: receivable ? formatAmountInput(receivable.totalAmount) : '',
     remainingBalance: receivable ? formatAmountInput(receivable.remainingBalance) : '',
+    monthlyPayment:
+      receivable && receivable.monthlyPayment > 0
+        ? formatAmountInput(receivable.monthlyPayment)
+        : '',
     dueDate: receivable?.dueDate ?? '',
     notes: receivable?.notes ?? '',
   }))
@@ -36,6 +40,7 @@ export default function ReceivableFormModal({ receivable = null, onClose, onSave
   const nameRef = useRef(null)
   const totalAmountRef = useRef(null)
   const remainingBalanceRef = useRef(null)
+  const monthlyPaymentRef = useRef(null)
   const dueDateRef = useRef(null)
 
   useEffect(() => {
@@ -83,6 +88,8 @@ export default function ReceivableFormModal({ receivable = null, onClose, onSave
       name: form.name.trim(),
       totalAmount: parseAmountInput(form.totalAmount),
       remainingBalance: parseAmountInput(form.remainingBalance),
+      monthlyPayment:
+        form.monthlyPayment.trim() === '' ? 0 : parseAmountInput(form.monthlyPayment),
       dueDate: form.dueDate,
       notes: form.notes.trim(),
     }
@@ -93,12 +100,13 @@ export default function ReceivableFormModal({ receivable = null, onClose, onSave
     const values = valuesFromForm()
     const nextErrors = validateReceivableInput(values)
 
-    // Empty required fields wait for submit; the optional due date never
-    // shows an error while blank.
+    // Empty required fields wait for submit; optional fields never show an
+    // error while blank.
     let message = nextErrors[field]
     if (field === 'name' && !form.name.trim()) message = undefined
     if (field === 'totalAmount' && form.totalAmount === '') message = undefined
     if (field === 'remainingBalance' && form.remainingBalance === '') message = undefined
+    if (field === 'monthlyPayment' && form.monthlyPayment.trim() === '') message = undefined
     if (field === 'dueDate' && (!form.dueDate || !isISODate(form.dueDate))) message = undefined
 
     setErrors((previous) => {
@@ -120,6 +128,7 @@ export default function ReceivableFormModal({ receivable = null, onClose, onSave
         name: nameRef,
         totalAmount: totalAmountRef,
         remainingBalance: remainingBalanceRef,
+        monthlyPayment: monthlyPaymentRef,
         dueDate: dueDateRef,
       }
       refs[firstField]?.current?.focus()
@@ -294,26 +303,68 @@ export default function ReceivableFormModal({ receivable = null, onClose, onSave
             Ito ang hindi pa bayad sa&apos;yo ngayon. Bumababa ito kapag may na-record na bayad.
           </p>
 
-          <div className="field">
-            <label htmlFor="recv-due" className="field-label">
-              Due date <span className="field-optional">(optional)</span>
-            </label>
-            <input
-              ref={dueDateRef}
-              id="recv-due"
-              name="dueDate"
-              className="input"
-              type="date"
-              value={form.dueDate}
-              onChange={(event) => updateField('dueDate', event.target.value)}
-              onBlur={() => handleBlur('dueDate')}
-              aria-invalid={Boolean(errors.dueDate)}
-              aria-describedby={errors.dueDate ? 'recv-due-error recv-due-hint' : 'recv-due-hint'}
-            />
-            <FieldError id="recv-due-error" message={errors.dueDate} />
-            <p className="field-hint" id="recv-due-hint">
-              Iwanang blangko kung walang usapan kung kailan babayaran.
-            </p>
+          <div className="field-row">
+            <div className="field">
+              <label htmlFor="recv-monthly" className="field-label">
+                Monthly payment <span className="field-optional">(optional)</span>
+              </label>
+              <div className="input-wrap">
+                <span className="input-prefix" aria-hidden="true">
+                  ₱
+                </span>
+                <input
+                  ref={monthlyPaymentRef}
+                  id="recv-monthly"
+                  name="monthlyPayment"
+                  className="input"
+                  type="text"
+                  inputMode="decimal"
+                  value={form.monthlyPayment}
+                  onChange={(event) =>
+                    updateField('monthlyPayment', sanitizeAmountInput(event.target.value))
+                  }
+                  onBlur={() => handleBlur('monthlyPayment')}
+                  placeholder="0"
+                  pattern="[0-9]+([.][0-9]{1,2})?"
+                  maxLength={15}
+                  autoComplete="off"
+                  enterKeyHint="next"
+                  aria-invalid={Boolean(errors.monthlyPayment)}
+                  aria-describedby={
+                    errors.monthlyPayment
+                      ? 'recv-monthly-error recv-monthly-hint'
+                      : 'recv-monthly-hint'
+                  }
+                />
+              </div>
+              <FieldError id="recv-monthly-error" message={errors.monthlyPayment} />
+              <p className="field-hint" id="recv-monthly-hint">
+                Iwanang blangko kung walang regular na hulugan. Ito ang default amount kapag
+                nag-record ng bayad.
+              </p>
+            </div>
+
+            <div className="field">
+              <label htmlFor="recv-due" className="field-label">
+                Due date <span className="field-optional">(optional)</span>
+              </label>
+              <input
+                ref={dueDateRef}
+                id="recv-due"
+                name="dueDate"
+                className="input"
+                type="date"
+                value={form.dueDate}
+                onChange={(event) => updateField('dueDate', event.target.value)}
+                onBlur={() => handleBlur('dueDate')}
+                aria-invalid={Boolean(errors.dueDate)}
+                aria-describedby={errors.dueDate ? 'recv-due-error recv-due-hint' : 'recv-due-hint'}
+              />
+              <FieldError id="recv-due-error" message={errors.dueDate} />
+              <p className="field-hint" id="recv-due-hint">
+                Iwanang blangko kung walang usapan kung kailan babayaran.
+              </p>
+            </div>
           </div>
 
           <div className="field">

@@ -4,11 +4,14 @@ import { round2 } from './format.js'
 import {
   createReceivable,
   createSampleReceivables,
+  defaultReceivablePayment,
   editReceivable,
+  hasMonthlyPayment,
   isReceivableSettled,
   normalizeReceivables,
   receivableChipLabel,
   receivableDueInfo,
+  receivablePaymentsLeft,
   reapplyReceivablePayment,
   recordReceivablePayment,
   sortReceivables,
@@ -76,6 +79,41 @@ test('receivable validation accepts optional due dates and catches invalid input
     {},
   )
 
+  assert.deepEqual(
+    validateReceivableInput({
+      name: 'Mika',
+      totalAmount: 1000,
+      remainingBalance: 500,
+      monthlyPayment: 250,
+      dueDate: '',
+    }),
+    {},
+  )
+  assert.deepEqual(
+    Object.keys(
+      validateReceivableInput({
+        name: 'Mika',
+        totalAmount: 1000,
+        remainingBalance: 500,
+        monthlyPayment: -50,
+        dueDate: '',
+      }),
+    ),
+    ['monthlyPayment'],
+  )
+  assert.deepEqual(
+    Object.keys(
+      validateReceivableInput({
+        name: 'Mika',
+        totalAmount: 1000,
+        remainingBalance: 500,
+        monthlyPayment: Number.NaN,
+        dueDate: '',
+      }),
+    ),
+    ['monthlyPayment'],
+  )
+
   const created = createReceivable({
     name: '  Mika · lunch group  ',
     totalAmount: 1200.129,
@@ -86,9 +124,20 @@ test('receivable validation accepts optional due dates and catches invalid input
   assert.equal(created.name, 'Mika · lunch group')
   assert.equal(created.totalAmount, 1200.13)
   assert.equal(created.remainingBalance, 1200.13)
+  assert.equal(created.monthlyPayment, 0)
   assert.equal(created.dueDate, null)
   assert.equal(created.notes, 'Share sa lunch')
   assert.deepEqual(created.payments, [])
+
+  const monthly = createReceivable({
+    name: 'Ate Joy',
+    totalAmount: 3000,
+    remainingBalance: 1500,
+    monthlyPayment: '500.555',
+    dueDate: '',
+  })
+  assert.equal(monthly.monthlyPayment, 500.56)
+  assert.equal(hasMonthlyPayment(monthly), true)
 
   const withPayment = {
     ...created,
@@ -98,14 +147,56 @@ test('receivable validation accepts optional due dates and catches invalid input
     name: 'Mika',
     totalAmount: 1200,
     remainingBalance: 1000,
+    monthlyPayment: 250,
     dueDate: '2026-12-30',
     notes: 'Updated',
   })
   assert.equal(edited.id, created.id)
   assert.equal(edited.name, 'Mika')
+  assert.equal(edited.monthlyPayment, 250)
   assert.equal(edited.dueDate, '2026-12-30')
   assert.equal(edited.createdAt, created.createdAt)
   assert.deepEqual(edited.payments, withPayment.payments)
+
+  const clearedMonthly = editReceivable(edited, {
+    name: 'Mika',
+    totalAmount: 1200,
+    remainingBalance: 1000,
+    monthlyPayment: 0,
+    dueDate: '',
+    notes: '',
+  })
+  assert.equal(clearedMonthly.monthlyPayment, 0)
+  assert.equal(hasMonthlyPayment(clearedMonthly), false)
+})
+
+test('receivable monthly payments drive the default amount and payments left', () => {
+  const noMonthly = receivable({ totalAmount: 3000, remainingBalance: 1500, monthlyPayment: 0 })
+  assert.equal(hasMonthlyPayment(noMonthly), false)
+  assert.equal(defaultReceivablePayment(noMonthly), 1500)
+  assert.equal(receivablePaymentsLeft(noMonthly), 1)
+
+  const monthly = receivable({ totalAmount: 3000, remainingBalance: 1500, monthlyPayment: 500 })
+  assert.equal(hasMonthlyPayment(monthly), true)
+  assert.equal(defaultReceivablePayment(monthly), 500)
+  assert.equal(receivablePaymentsLeft(monthly), 3)
+
+  const almostDone = receivable({ totalAmount: 3000, remainingBalance: 400, monthlyPayment: 500 })
+  assert.equal(defaultReceivablePayment(almostDone), 400)
+  assert.equal(receivablePaymentsLeft(almostDone), 1)
+
+  const settled = receivable({ totalAmount: 3000, remainingBalance: 0, monthlyPayment: 500 })
+  assert.equal(defaultReceivablePayment(settled), 0)
+  assert.equal(receivablePaymentsLeft(settled), 0)
+
+  const afterPayment = recordReceivablePayment(monthly, {
+    amount: defaultReceivablePayment(monthly),
+    date: '2026-12-20',
+  })
+  assert.equal(afterPayment.remainingBalance, 1000)
+  assert.equal(afterPayment.monthlyPayment, 500)
+  assert.equal(receivablePaymentsLeft(afterPayment), 2)
+  assert.equal(defaultReceivablePayment(afterPayment), 500)
 })
 
 test('receivable due states and chip labels cover settled, open, and dated entries', () => {
@@ -197,6 +288,14 @@ test('sample receivables sort by due date and summarize amounts', () => {
   assert.equal(summary.settledCount, 1)
   assert.equal(summary.overdueCount, 1)
   assert.equal(summary.overdueAmount, 1200)
+  assert.equal(summary.monthlyTotal, 500)
+  assert.equal(summary.monthlyCount, 1)
+
+  const joy = receivables.find((entry) => entry.name === 'Ate Joy')
+  assert.equal(joy.monthlyPayment, 500)
+  assert.equal(joy.notes, 'Hulugan buwan-buwan. ₱1,500 na ang bayad.')
+  assert.ok(receivables.every((entry) => Number.isFinite(entry.monthlyPayment)))
+  assert.ok(receivables.filter((entry) => entry.name !== 'Ate Joy').every((entry) => entry.monthlyPayment === 0))
 
   const sorted = sortReceivables(receivables)
   assert.deepEqual(
@@ -232,7 +331,18 @@ test('receivable normalization drops invalid entries and repairs duplicates', ()
   assert.equal(result[1].totalAmount, 4000)
   assert.equal(result[1].dueDate, '2027-01-05')
   assert.equal(result[1].notes, 'Lunch share')
+  assert.equal(result[0].monthlyPayment, 0)
+  assert.equal(result[1].monthlyPayment, 0)
   assert.equal(normalizeReceivables(null).length, 0)
+
+  const monthlyNormalized = normalizeReceivables([
+    { ...good, monthlyPayment: 750 },
+    { ...good, id: 'bad-monthly', monthlyPayment: -100 },
+    { ...good, id: 'text-monthly', monthlyPayment: 'not-a-number' },
+  ])
+  assert.equal(monthlyNormalized[0].monthlyPayment, 750)
+  assert.equal(monthlyNormalized[1].monthlyPayment, 0)
+  assert.equal(monthlyNormalized[2].monthlyPayment, 0)
 })
 
 test('backups include receivables and remain compatible with legacy files', () => {
@@ -251,6 +361,10 @@ test('backups include receivables and remain compatible with legacy files', () =
   assert.equal(parsed.receivables.length, 4)
   assert.equal(parsed.settings.hideAmounts, true)
   assert.equal(parsed.skipped, 0)
+  assert.equal(
+    parsed.receivables.find((entry) => entry.name === 'Ate Joy').monthlyPayment,
+    500,
+  )
 
   // Legacy v1 backups have no receivables array.
   const legacy = parseBackup(
@@ -292,6 +406,7 @@ test('backups include receivables and remain compatible with legacy files', () =
   assert.ok(memory.has(STORAGE_KEY))
   const loaded = loadState(storage)
   assert.equal(loaded.receivables.length, 4)
+  assert.equal(loaded.receivables.find((entry) => entry.name === 'Ate Joy').monthlyPayment, 500)
   assert.equal(loaded.debts.length, 0)
   assert.deepEqual(loadState({ getItem: () => '{bad json' }).receivables, [])
 })

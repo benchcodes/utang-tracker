@@ -56,6 +56,11 @@ function ReceivableCard({ receivable, today, hidden, onOpenReceivable, onPay }) 
   const dueLabel = receivable.dueDate
     ? formatDate(receivable.dueDate, { month: 'short', day: 'numeric' })
     : 'Walang due'
+  const monthlyLabel = settled
+    ? 'Bayad na'
+    : receivable.monthlyPayment > 0
+      ? formatMoney(receivable.monthlyPayment, hidden)
+      : 'Wala'
 
   return (
     <li className={`debt-card recv-card${settled ? ' debt-card-paid' : ''}`}>
@@ -101,10 +106,14 @@ function ReceivableCard({ receivable, today, hidden, onOpenReceivable, onPay }) 
 
       {receivable.notes && <p className="recv-notes">{receivable.notes}</p>}
 
-      <dl className="debt-facts">
+      <dl className="debt-facts recv-facts">
         <div>
           <dt>Due date</dt>
           <dd>{dueLabel}</dd>
+        </div>
+        <div>
+          <dt>Monthly</dt>
+          <dd>{monthlyLabel}</dd>
         </div>
         <div>
           <dt>Natanggap</dt>
@@ -227,9 +236,20 @@ export default function ReceivablesPage({
             </div>
             <div className="hero-stats">
               <div>
-                <span className="hero-stat-label">May balanse pa</span>
+                <span className="hero-stat-label">May balanse</span>
                 <span className="hero-stat-value">{summary.activeCount} tao</span>
                 <span className="hero-stat-note">{summary.totalCount} sa listahan</span>
+              </div>
+              <div>
+                <span className="hero-stat-label">Buwanan</span>
+                <span className="hero-stat-value">
+                  {summary.monthlyCount > 0 ? formatMoney(summary.monthlyTotal, hidden) : 'Wala'}
+                </span>
+                <span className="hero-stat-note">
+                  {summary.monthlyCount > 0
+                    ? `${summary.monthlyCount} tao ang may monthly`
+                    : 'Walang naka-set'}
+                </span>
               </div>
               <div>
                 <span className="hero-stat-label">Overdue</span>

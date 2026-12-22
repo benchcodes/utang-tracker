@@ -6,6 +6,16 @@
  */
 export const RELEASES = [
   {
+    version: '1.2.0',
+    date: '2026-12-22',
+    title: 'Monthly payment sa Sa Akin',
+    highlights: [
+      'May optional na monthly payment na ang bawat may utang sa Sa Akin, kasama ang buwanang total sa summary at payments left sa details.',
+      'Kapag may monthly payment, ito na ang default amount sa Record payment at may quick chip para piliin ito ulit.',
+      'Lumalabas ang monthly payment sa cards at details, at kasama pa rin sa backup at import.',
+    ],
+  },
+  {
     version: '1.1.0',
     date: '2026-12-22',
     title: 'What-if simulator + mas malinaw na Home',

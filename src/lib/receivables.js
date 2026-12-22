@@ -27,11 +27,39 @@ export function validateReceivableInput(input) {
     errors.remainingBalance = 'Remaining balance cannot be more than the total amount.'
   }
 
+  const monthly = Number(input.monthlyPayment ?? 0)
+  if (!Number.isFinite(monthly) || monthly < 0) {
+    errors.monthlyPayment = 'Enter a monthly payment greater than ₱0, or leave it blank.'
+  }
+
   if (input.dueDate && !isISODate(input.dueDate)) {
     errors.dueDate = 'Choose a valid due date, or leave it blank.'
   }
 
   return errors
+}
+
+function normalizeMonthlyPayment(value) {
+  const amount = round2(value)
+  return amount > 0 ? amount : 0
+}
+
+export function hasMonthlyPayment(receivable) {
+  return Number.isFinite(receivable?.monthlyPayment) && receivable.monthlyPayment > 0
+}
+
+/** Amount to prefill when recording a payment from this person. */
+export function defaultReceivablePayment(receivable) {
+  if (isReceivableSettled(receivable)) return 0
+  if (!hasMonthlyPayment(receivable)) return round2(receivable.remainingBalance)
+  return round2(Math.min(receivable.monthlyPayment, receivable.remainingBalance))
+}
+
+/** How many monthly payments are needed to clear the remaining balance. */
+export function receivablePaymentsLeft(receivable) {
+  if (isReceivableSettled(receivable)) return 0
+  if (!hasMonthlyPayment(receivable)) return 1
+  return Math.max(1, Math.ceil((receivable.remainingBalance - 0.004) / receivable.monthlyPayment))
 }
 
 /** Builds a new "may utang sa akin" record from validated form values. */
@@ -47,6 +75,7 @@ export function createReceivable(input) {
     name: cleanText(input.name, 60),
     totalAmount,
     remainingBalance,
+    monthlyPayment: normalizeMonthlyPayment(input.monthlyPayment),
     dueDate: isISODate(input.dueDate) ? input.dueDate : null,
     notes: cleanText(input.notes, 240),
     createdAt: new Date().toISOString(),
@@ -67,6 +96,7 @@ export function editReceivable(existing, input) {
     name: cleanText(input.name, 60),
     totalAmount,
     remainingBalance,
+    monthlyPayment: normalizeMonthlyPayment(input.monthlyPayment),
     dueDate: isISODate(input.dueDate) ? input.dueDate : null,
     notes: cleanText(input.notes, 240),
   }
@@ -122,6 +152,7 @@ export function normalizeReceivable(raw) {
     name,
     totalAmount,
     remainingBalance,
+    monthlyPayment: normalizeMonthlyPayment(raw.monthlyPayment),
     dueDate: isISODate(raw.dueDate) ? raw.dueDate : null,
     notes: cleanText(raw.notes, 240),
     createdAt,
@@ -241,6 +272,8 @@ export function sortReceivables(receivables) {
 export function summarizeReceivables(receivables, today) {
   let totalAmount = 0
   let totalRemaining = 0
+  let monthlyTotal = 0
+  let monthlyCount = 0
   let settledCount = 0
   let overdueCount = 0
   let overdueAmount = 0
@@ -251,6 +284,10 @@ export function summarizeReceivables(receivables, today) {
     if (isReceivableSettled(receivable)) {
       settledCount += 1
       continue
+    }
+    if (hasMonthlyPayment(receivable)) {
+      monthlyCount += 1
+      monthlyTotal += Math.min(receivable.monthlyPayment, receivable.remainingBalance)
     }
     if (receivable.dueDate && receivable.dueDate < today) {
       overdueCount += 1
@@ -269,6 +306,8 @@ export function summarizeReceivables(receivables, today) {
     totalRemaining,
     totalCollected,
     percentCollected,
+    monthlyTotal: round2(monthlyTotal),
+    monthlyCount,
     totalCount: receivables.length,
     activeCount: receivables.length - settledCount,
     settledCount,
@@ -285,8 +324,9 @@ export function createSampleReceivables(today) {
       name: 'Ate Joy',
       totalAmount: 3000,
       remainingBalance: 1500,
+      monthlyPayment: 500,
       dueDate: addDays(today, 3),
-      notes: 'Hulugan every payday. ₱1,500 na ang bayad.',
+      notes: 'Hulugan buwan-buwan. ₱1,500 na ang bayad.',
       createdAt: `${addDays(today, -24)}T08:00:00.000Z`,
       payments: [
         {
@@ -302,6 +342,7 @@ export function createSampleReceivables(today) {
       name: 'Mika · lunch group',
       totalAmount: 1200,
       remainingBalance: 1200,
+      monthlyPayment: 0,
       dueDate: addDays(today, -2),
       notes: 'Share sa group lunch.',
       createdAt: `${addDays(today, -8)}T08:00:00.000Z`,
@@ -312,6 +353,7 @@ export function createSampleReceivables(today) {
       name: 'Kuya Ben · office fund',
       totalAmount: 5000,
       remainingBalance: 0,
+      monthlyPayment: 0,
       dueDate: null,
       notes: 'Bayad na nang buo.',
       createdAt: `${addDays(today, -20)}T08:00:00.000Z`,
@@ -329,6 +371,7 @@ export function createSampleReceivables(today) {
       name: 'Cousin Ryan',
       totalAmount: 800,
       remainingBalance: 800,
+      monthlyPayment: 0,
       dueDate: null,
       notes: 'Walang deadline muna.',
       createdAt: `${addDays(today, -3)}T08:00:00.000Z`,

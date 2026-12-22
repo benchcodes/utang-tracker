@@ -1895,6 +1895,20 @@ dd {
   user-select: none;
 }
 
+.recv-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.recv-hero .hero-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.recv-hero .hero-stat-label {
+  letter-spacing: 0.05em;
+}
+
 .recv-hero .hero-orb {
   right: auto;
   left: -80px;

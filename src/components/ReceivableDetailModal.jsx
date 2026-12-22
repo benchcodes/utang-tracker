@@ -1,6 +1,11 @@
 import { formatDate } from '../lib/dates.js'
 import { formatMoney } from '../lib/format.js'
-import { isReceivableSettled, receivableDueInfo } from '../lib/receivables.js'
+import {
+  hasMonthlyPayment,
+  isReceivableSettled,
+  receivableDueInfo,
+  receivablePaymentsLeft,
+} from '../lib/receivables.js'
 import Icon from '../components/Icon.jsx'
 import Modal from '../components/Modal.jsx'
 import ProgressBar from '../components/ProgressBar.jsx'
@@ -25,6 +30,8 @@ export default function ReceivableDetailModal({
       : 0
   const loggedCount = receivable.payments.length
   const latest = receivable.payments[0] ?? null
+  const hasMonthly = hasMonthlyPayment(receivable)
+  const paymentsLeft = receivablePaymentsLeft(receivable)
 
   return (
     <Modal labelledBy="recv-detail-title" onClose={onClose} className="modal-detail-dialog">
@@ -75,6 +82,32 @@ export default function ReceivableDetailModal({
                 <dd className="detail-cell-note">Pwede pang bayaran anytime</dd>
               </>
             )}
+          </div>
+
+          <div className="detail-cell">
+            <dt className="mini-label">Monthly payment</dt>
+            <dd className="detail-cell-value">
+              {hasMonthly ? formatMoney(receivable.monthlyPayment) : 'Wala'}
+            </dd>
+            <dd className="detail-cell-note">
+              {hasMonthly
+                ? settled
+                  ? 'Tapos na ang hulugan'
+                  : 'Default sa Record payment'
+                : 'Walang naka-set'}
+            </dd>
+          </div>
+
+          <div className="detail-cell">
+            <dt className="mini-label">Payments left</dt>
+            <dd className="detail-cell-value">{paymentsLeft}</dd>
+            <dd className="detail-cell-note">
+              {settled
+                ? 'Kumpleto ang bayad'
+                : hasMonthly
+                  ? 'Kung susundin ang buwanan'
+                  : 'Isang bayaran'}
+            </dd>
           </div>
 
           <div className="detail-cell">
