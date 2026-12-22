@@ -1,7 +1,17 @@
 import { addDays, addMonths, parseISODate } from './dates.js'
 import { round2 } from './format.js'
 
-function makeSample({ id, name, type, totalAmount, monthlyPayment, paidInstallments, nextDueDate, notes, frequency = 'monthly' }) {
+function makeSample({
+  id,
+  name,
+  type,
+  totalAmount,
+  monthlyPayment = 0,
+  paidInstallments = 0,
+  nextDueDate,
+  notes,
+  frequency = 'monthly',
+}) {
   const anchorDay = parseISODate(nextDueDate).day
   const payments = []
 

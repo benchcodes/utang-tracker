@@ -228,6 +228,7 @@ test('sample data summary, payoff order, and forecast reconcile', () => {
   const debts = createSampleDebts(TODAY)
   const summary = summarizeDebts(debts, TODAY)
 
+  assert.ok(debts.every((item) => Number.isFinite(new Date(item.createdAt).getTime())))
   assert.equal(summary.totalAmount, 73200)
   assert.equal(summary.totalRemaining, 54700)
   assert.equal(summary.totalPaid, 18500)

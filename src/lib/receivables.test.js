@@ -133,11 +133,23 @@ test('receivable validation accepts optional due dates and catches invalid input
     name: 'Ate Joy',
     totalAmount: 3000,
     remainingBalance: 1500,
+    frequency: 'monthly',
     monthlyPayment: '500.555',
     dueDate: '',
   })
   assert.equal(monthly.monthlyPayment, 500.56)
   assert.equal(hasMonthlyPayment(monthly), true)
+
+  const oneTime = createReceivable({
+    name: 'Kuya Ben',
+    totalAmount: 5000,
+    remainingBalance: 5000,
+    frequency: 'once',
+    monthlyPayment: 500,
+    dueDate: '',
+  })
+  assert.equal(oneTime.frequency, 'once')
+  assert.equal(oneTime.monthlyPayment, 0)
 
   const withPayment = {
     ...created,
@@ -293,6 +305,8 @@ test('sample receivables sort by due date and summarize amounts', () => {
 
   const joy = receivables.find((entry) => entry.name === 'Ate Joy')
   assert.equal(joy.monthlyPayment, 500)
+  assert.equal(joy.frequency, 'monthly')
+  assert.equal(receivables.find((entry) => entry.name === 'Mika · lunch group').frequency, 'once')
   assert.equal(joy.notes, 'Hulugan buwan-buwan. ₱1,500 na ang bayad.')
   assert.ok(receivables.every((entry) => Number.isFinite(entry.monthlyPayment)))
   assert.ok(receivables.filter((entry) => entry.name !== 'Ate Joy').every((entry) => entry.monthlyPayment === 0))

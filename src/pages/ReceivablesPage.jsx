@@ -58,9 +58,11 @@ function ReceivableCard({ receivable, today, hidden, onOpenReceivable, onPay }) 
     : 'Walang due'
   const monthlyLabel = settled
     ? 'Bayad na'
-    : receivable.monthlyPayment > 0
-      ? formatMoney(receivable.monthlyPayment, hidden)
-      : 'Wala'
+    : receivable.frequency === 'once'
+      ? 'One-time'
+      : receivable.monthlyPayment > 0
+        ? formatMoney(receivable.monthlyPayment, hidden)
+        : 'Wala'
 
   return (
     <li className={`debt-card recv-card${settled ? ' debt-card-paid' : ''}`}>
@@ -112,7 +114,7 @@ function ReceivableCard({ receivable, today, hidden, onOpenReceivable, onPay }) 
           <dd>{dueLabel}</dd>
         </div>
         <div>
-          <dt>Monthly</dt>
+          <dt>{receivable.frequency === 'once' ? 'Payment type' : 'Monthly'}</dt>
           <dd>{monthlyLabel}</dd>
         </div>
         <div>

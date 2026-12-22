@@ -23,6 +23,9 @@ export default function ReceivableFormModal({ receivable = null, onClose, onSave
     name: receivable?.name ?? '',
     totalAmount: receivable ? formatAmountInput(receivable.totalAmount) : '',
     remainingBalance: receivable ? formatAmountInput(receivable.remainingBalance) : '',
+    frequency:
+      receivable?.frequency ??
+      (receivable?.monthlyPayment > 0 ? 'monthly' : 'once'),
     monthlyPayment:
       receivable && receivable.monthlyPayment > 0
         ? formatAmountInput(receivable.monthlyPayment)
@@ -88,8 +91,11 @@ export default function ReceivableFormModal({ receivable = null, onClose, onSave
       name: form.name.trim(),
       totalAmount: parseAmountInput(form.totalAmount),
       remainingBalance: parseAmountInput(form.remainingBalance),
+      frequency: form.frequency,
       monthlyPayment:
-        form.monthlyPayment.trim() === '' ? 0 : parseAmountInput(form.monthlyPayment),
+        form.frequency === 'monthly'
+          ? (form.monthlyPayment.trim() === '' ? 0 : parseAmountInput(form.monthlyPayment))
+          : 0,
       dueDate: form.dueDate,
       notes: form.notes.trim(),
     }
@@ -303,46 +309,84 @@ export default function ReceivableFormModal({ receivable = null, onClose, onSave
             Ito ang hindi pa bayad sa&apos;yo ngayon. Bumababa ito kapag may na-record na bayad.
           </p>
 
-          <div className="field-row">
-            <div className="field">
-              <label htmlFor="recv-monthly" className="field-label">
-                Monthly payment <span className="field-optional">(optional)</span>
-              </label>
-              <div className="input-wrap">
-                <span className="input-prefix" aria-hidden="true">
-                  ₱
-                </span>
+          <fieldset className="field field-fieldset">
+            <legend className="field-label">Paano babayaran?</legend>
+            <div className="segmented">
+              <label>
                 <input
-                  ref={monthlyPaymentRef}
-                  id="recv-monthly"
-                  name="monthlyPayment"
-                  className="input"
-                  type="text"
-                  inputMode="decimal"
-                  value={form.monthlyPayment}
-                  onChange={(event) =>
-                    updateField('monthlyPayment', sanitizeAmountInput(event.target.value))
-                  }
-                  onBlur={() => handleBlur('monthlyPayment')}
-                  placeholder="0"
-                  pattern="[0-9]+([.][0-9]{1,2})?"
-                  maxLength={15}
-                  autoComplete="off"
-                  enterKeyHint="next"
-                  aria-invalid={Boolean(errors.monthlyPayment)}
-                  aria-describedby={
-                    errors.monthlyPayment
-                      ? 'recv-monthly-error recv-monthly-hint'
-                      : 'recv-monthly-hint'
-                  }
+                  type="radio"
+                  name="receivable-frequency"
+                  value="monthly"
+                  checked={form.frequency === 'monthly'}
+                  onChange={() => {
+                    markDirty()
+                    setForm((previous) => ({ ...previous, frequency: 'monthly' }))
+                    clearErrors('monthlyPayment')
+                  }}
+                  className="visually-hidden"
                 />
-              </div>
-              <FieldError id="recv-monthly-error" message={errors.monthlyPayment} />
-              <p className="field-hint" id="recv-monthly-hint">
-                Iwanang blangko kung walang regular na hulugan. Ito ang default amount kapag
-                nag-record ng bayad.
-              </p>
+                <span>Monthly</span>
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="receivable-frequency"
+                  value="once"
+                  checked={form.frequency === 'once'}
+                  onChange={() => {
+                    markDirty()
+                    setForm((previous) => ({ ...previous, frequency: 'once' }))
+                    clearErrors('monthlyPayment')
+                  }}
+                  className="visually-hidden"
+                />
+                <span>One-time</span>
+              </label>
             </div>
+          </fieldset>
+
+          <div className="field-row">
+            {form.frequency === 'monthly' && (
+              <div className="field">
+                <label htmlFor="recv-monthly" className="field-label">
+                  Monthly payment
+                </label>
+                <div className="input-wrap">
+                  <span className="input-prefix" aria-hidden="true">
+                    ₱
+                  </span>
+                  <input
+                    ref={monthlyPaymentRef}
+                    id="recv-monthly"
+                    name="monthlyPayment"
+                    className="input"
+                    type="text"
+                    inputMode="decimal"
+                    value={form.monthlyPayment}
+                    onChange={(event) =>
+                      updateField('monthlyPayment', sanitizeAmountInput(event.target.value))
+                    }
+                    onBlur={() => handleBlur('monthlyPayment')}
+                    placeholder="0"
+                    pattern="[0-9]+([.][0-9]{1,2})?"
+                    maxLength={15}
+                    autoComplete="off"
+                    enterKeyHint="next"
+                    required
+                    aria-invalid={Boolean(errors.monthlyPayment)}
+                    aria-describedby={
+                      errors.monthlyPayment
+                        ? 'recv-monthly-error recv-monthly-hint'
+                        : 'recv-monthly-hint'
+                    }
+                  />
+                </div>
+                <FieldError id="recv-monthly-error" message={errors.monthlyPayment} />
+                <p className="field-hint" id="recv-monthly-hint">
+                  Ito ang default amount kapag nag-record ng bayad.
+                </p>
+              </div>
+            )}
 
             <div className="field">
               <label htmlFor="recv-due" className="field-label">

@@ -85,16 +85,24 @@ export default function ReceivableDetailModal({
           </div>
 
           <div className="detail-cell">
-            <dt className="mini-label">Monthly payment</dt>
+            <dt className="mini-label">
+              {receivable.frequency === 'once' ? 'Payment type' : 'Monthly payment'}
+            </dt>
             <dd className="detail-cell-value">
-              {hasMonthly ? formatMoney(receivable.monthlyPayment) : 'Wala'}
+              {receivable.frequency === 'once'
+                ? 'One-time'
+                : hasMonthly
+                  ? formatMoney(receivable.monthlyPayment)
+                  : 'Wala'}
             </dd>
             <dd className="detail-cell-note">
-              {hasMonthly
-                ? settled
-                  ? 'Tapos na ang hulugan'
-                  : 'Default sa Record payment'
-                : 'Walang naka-set'}
+              {receivable.frequency === 'once'
+                ? 'Isang bayaran'
+                : hasMonthly
+                  ? settled
+                    ? 'Tapos na ang hulugan'
+                    : 'Default sa Record payment'
+                  : 'Walang naka-set'}
             </dd>
           </div>
 

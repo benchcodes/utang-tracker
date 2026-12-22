@@ -30,6 +30,8 @@ export function validateReceivableInput(input) {
   const monthly = Number(input.monthlyPayment ?? 0)
   if (!Number.isFinite(monthly) || monthly < 0) {
     errors.monthlyPayment = 'Enter a monthly payment greater than ₱0, or leave it blank.'
+  } else if (input.frequency === 'monthly' && monthly <= 0) {
+    errors.monthlyPayment = 'Enter the monthly payment amount.'
   }
 
   if (input.dueDate && !isISODate(input.dueDate)) {
@@ -45,7 +47,11 @@ function normalizeMonthlyPayment(value) {
 }
 
 export function hasMonthlyPayment(receivable) {
-  return Number.isFinite(receivable?.monthlyPayment) && receivable.monthlyPayment > 0
+  return (
+    (receivable?.frequency === undefined || receivable?.frequency === 'monthly') &&
+    Number.isFinite(receivable?.monthlyPayment) &&
+    receivable.monthlyPayment > 0
+  )
 }
 
 /** Amount to prefill when recording a payment from this person. */
@@ -75,7 +81,9 @@ export function createReceivable(input) {
     name: cleanText(input.name, 60),
     totalAmount,
     remainingBalance,
-    monthlyPayment: normalizeMonthlyPayment(input.monthlyPayment),
+    frequency: input.frequency === 'once' ? 'once' : 'monthly',
+    monthlyPayment:
+      input.frequency === 'once' ? 0 : normalizeMonthlyPayment(input.monthlyPayment),
     dueDate: isISODate(input.dueDate) ? input.dueDate : null,
     notes: cleanText(input.notes, 240),
     createdAt: new Date().toISOString(),
@@ -96,7 +104,9 @@ export function editReceivable(existing, input) {
     name: cleanText(input.name, 60),
     totalAmount,
     remainingBalance,
-    monthlyPayment: normalizeMonthlyPayment(input.monthlyPayment),
+    frequency: input.frequency === 'once' ? 'once' : 'monthly',
+    monthlyPayment:
+      input.frequency === 'once' ? 0 : normalizeMonthlyPayment(input.monthlyPayment),
     dueDate: isISODate(input.dueDate) ? input.dueDate : null,
     notes: cleanText(input.notes, 240),
   }
@@ -144,6 +154,16 @@ export function normalizeReceivable(raw) {
       ? raw.createdAt
       : new Date().toISOString()
 
+  const normalizedMonthly = normalizeMonthlyPayment(raw.monthlyPayment)
+  const frequency =
+    raw.frequency === 'once'
+      ? 'once'
+      : raw.frequency === 'monthly'
+        ? 'monthly'
+        : normalizedMonthly > 0
+          ? 'monthly'
+          : 'once'
+
   return {
     id:
       typeof raw.id === 'string' && raw.id.trim()
@@ -152,7 +172,8 @@ export function normalizeReceivable(raw) {
     name,
     totalAmount,
     remainingBalance,
-    monthlyPayment: normalizeMonthlyPayment(raw.monthlyPayment),
+    frequency,
+    monthlyPayment: frequency === 'monthly' ? normalizedMonthly : 0,
     dueDate: isISODate(raw.dueDate) ? raw.dueDate : null,
     notes: cleanText(raw.notes, 240),
     createdAt,
@@ -324,6 +345,7 @@ export function createSampleReceivables(today) {
       name: 'Ate Joy',
       totalAmount: 3000,
       remainingBalance: 1500,
+      frequency: 'monthly',
       monthlyPayment: 500,
       dueDate: addDays(today, 3),
       notes: 'Hulugan buwan-buwan. ₱1,500 na ang bayad.',
@@ -342,6 +364,7 @@ export function createSampleReceivables(today) {
       name: 'Mika · lunch group',
       totalAmount: 1200,
       remainingBalance: 1200,
+      frequency: 'once',
       monthlyPayment: 0,
       dueDate: addDays(today, -2),
       notes: 'Share sa group lunch.',
@@ -353,6 +376,7 @@ export function createSampleReceivables(today) {
       name: 'Kuya Ben · office fund',
       totalAmount: 5000,
       remainingBalance: 0,
+      frequency: 'once',
       monthlyPayment: 0,
       dueDate: null,
       notes: 'Bayad na nang buo.',
@@ -371,6 +395,7 @@ export function createSampleReceivables(today) {
       name: 'Cousin Ryan',
       totalAmount: 800,
       remainingBalance: 800,
+      frequency: 'once',
       monthlyPayment: 0,
       dueDate: null,
       notes: 'Walang deadline muna.',

@@ -10,7 +10,7 @@ function quickOptionsFor(receivable) {
   const monthly = round2(receivable.monthlyPayment ?? 0)
   const half = round2(remaining / 2)
   const options = []
-  if (monthly > 0 && monthly < remaining - 0.004) {
+  if (receivable.frequency !== 'once' && monthly > 0 && monthly < remaining - 0.004) {
     options.push({ id: 'monthly', label: 'Monthly', value: monthly })
   }
   if (half > 0 && half < remaining - 0.004 && (!monthly || half !== monthly)) {
