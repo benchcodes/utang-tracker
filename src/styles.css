@@ -1772,6 +1772,28 @@ dd {
   border-color: var(--primary-bg-hover);
 }
 
+.filter-chip-debt {
+  align-items: stretch;
+  min-height: 56px;
+  padding: 7px 11px;
+  border-radius: 16px;
+  gap: 2px;
+}
+
+.filter-chip-top {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+
+.filter-chip-balance {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
 .filter-count {
   display: inline-flex;
   align-items: center;

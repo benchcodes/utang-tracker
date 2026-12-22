@@ -472,6 +472,17 @@ export function summarizeDebts(debts, today) {
   }
 }
 
+export function summarizeBalancesByType(debts) {
+  const balances = new Map()
+  for (const debt of debts) {
+    balances.set(debt.type, (balances.get(debt.type) ?? 0) + debt.remainingBalance)
+  }
+  for (const [type, balance] of balances) {
+    balances.set(type, round2(balance))
+  }
+  return balances
+}
+
 /**
  * Simulates each remaining installment into calendar-month buckets for the
  * payoff plan. Overdue debts put their catch-up payment in the current month.

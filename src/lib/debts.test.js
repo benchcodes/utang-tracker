@@ -31,6 +31,7 @@ import {
   paymentsLeft,
   projectPayoff,
   reapplyPayment,
+  summarizeBalancesByType,
   summarizeDebts,
   undoPayment,
   validateDebtInput,
@@ -430,6 +431,21 @@ test('monthly due caps the final installment at the remaining balance', () => {
     nextDueDate: '2027-08-21',
   })
   assert.equal(summarizeDebts([tiny], TODAY).unrealisticCount, 1)
+})
+
+test('category totals sum remaining balances by debt type', () => {
+  const debts = [
+    debt({ type: 'spaylater', remainingBalance: 1200.25 }),
+    debt({ id: 'spaylater-2', type: 'spaylater', remainingBalance: 800.5 }),
+    debt({ id: 'sloan-1', type: 'sloan', remainingBalance: 3500 }),
+    debt({ id: 'paid-card', type: 'credit', remainingBalance: 0 }),
+  ]
+  const totals = summarizeBalancesByType(debts)
+
+  assert.equal(totals.get('spaylater'), 2000.75)
+  assert.equal(totals.get('sloan'), 3500)
+  assert.equal(totals.get('credit'), 0)
+  assert.equal(totals.has('personal'), false)
 })
 
 test('earning targets distribute monthly due across 30 days', () => {

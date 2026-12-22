@@ -11,6 +11,7 @@ import {
   isRecurringFrequency,
   paymentFrequencyLabel,
   projectPayoff,
+  summarizeBalancesByType,
 } from '../lib/debts.js'
 import { formatMoney } from '../lib/format.js'
 import Icon from '../components/Icon.jsx'
@@ -160,6 +161,7 @@ export default function DebtsPage({
 }) {
   const paidCount = summary.paidCount
   const paidDebts = sortedDebts.filter((debt) => isPaid(debt))
+  const balancesByType = summarizeBalancesByType(debts)
 
   let visible
   if (filter === 'all') visible = sortedDebts
@@ -207,12 +209,34 @@ export default function DebtsPage({
               <button
                 key={item.id}
                 type="button"
-                className="filter-chip"
+                className={`filter-chip${item.id === 'paid' ? '' : ' filter-chip-debt'}`}
                 aria-pressed={filter === item.id}
+                aria-label={
+                  item.id === 'paid'
+                    ? `${item.label}, ${item.count}`
+                    : `${item.label}, ${item.count}, remaining balance ${formatMoney(
+                        item.id === 'all'
+                          ? summary.totalRemaining
+                          : balancesByType.get(item.id) ?? 0,
+                        hidden,
+                      )}`
+                }
                 onClick={() => onFilterChange(item.id)}
               >
-                <span>{item.label}</span>
-                <span className="filter-count">{item.count}</span>
+                <span className="filter-chip-top">
+                  <span>{item.label}</span>
+                  <span className="filter-count">{item.count}</span>
+                </span>
+                {item.id !== 'paid' && (
+                  <span className="filter-chip-balance">
+                    {formatMoney(
+                      item.id === 'all'
+                        ? summary.totalRemaining
+                        : balancesByType.get(item.id) ?? 0,
+                      hidden,
+                    )}
+                  </span>
+                )}
               </button>
             ))}
           </div>

@@ -6,6 +6,15 @@
  */
 export const RELEASES = [
   {
+    version: '1.4.1',
+    date: '2026-12-22',
+    title: 'Total balance kada category',
+    highlights: [
+      'Ipinapakita na sa Utang filters ang kabuuang natitirang balance ng bawat category, gaya ng SPayLater at Sloan.',
+      'Kasama ang total sa All filter at sumusunod ito sa Hide amounts setting.',
+    ],
+  },
+  {
     version: '1.4.0',
     date: '2026-12-22',
     title: 'Daily at weekly earning target',
