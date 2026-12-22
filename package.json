@@ -1,7 +1,7 @@
 {
   "name": "utang-tracker",
   "private": true,
-  "version": "1.2.1",
+  "version": "1.4.0",
   "type": "module",
   "description": "A mobile-first, offline-capable utang tracker for SPayLater, Sloan, personal debts, and more.",
   "scripts": {

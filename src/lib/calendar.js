@@ -1,5 +1,10 @@
-import { addDays, addMonths, parseISODate } from './dates.js'
-import { defaultPaymentAmount, isPaid } from './debts.js'
+import { addDays, parseISODate } from './dates.js'
+import {
+  advanceDueDate,
+  defaultPaymentAmount,
+  isPaid,
+  isRecurringFrequency,
+} from './debts.js'
 import { formatMoney } from './format.js'
 
 function escapeIcs(value) {
@@ -31,7 +36,7 @@ function foldLine(line) {
 }
 
 /**
- * Builds an .ics calendar file with the next 12 due dates per active monthly
+ * Builds an .ics calendar file with the next 12 due dates per active recurring
  * utang (and the next due date for one-time utang), each with a 1-day reminder.
  */
 export function buildDueDatesIcs(debts, today, { occurrences = 12, now = new Date() } = {}) {
@@ -54,14 +59,14 @@ export function buildDueDatesIcs(debts, today, { occurrences = 12, now = new Dat
   for (const debt of activeDebts) {
     const baseDate = debt.nextDueDate < today ? today : debt.nextDueDate
     const anchorDay = debt.anchorDay ?? parseISODate(baseDate).day
-    const count = debt.frequency === 'monthly' ? occurrences : 1
+    const count = isRecurringFrequency(debt.frequency) ? occurrences : 1
     const scheduled = defaultPaymentAmount(debt)
 
     for (let index = 0; index < count; index += 1) {
       const date =
-        debt.frequency === 'once' || index === 0
+        !isRecurringFrequency(debt.frequency) || index === 0
           ? baseDate
-          : addMonths(baseDate, index, anchorDay)
+          : advanceDueDate(baseDate, debt.frequency, index, anchorDay)
       const nextDay = addDays(date, 1)
       const summary = `Bayad: ${debt.name} (${formatMoney(scheduled)})`
       const remainingText = formatMoney(debt.remainingBalance)

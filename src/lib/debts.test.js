@@ -17,8 +17,10 @@ import {
 import { formatAmountInput, parseAmountInput, round2, sanitizeAmountInput } from './format.js'
 import {
   MAX_PAYOFF_MONTHS,
+  advanceDueDate,
   applyPayment,
   buildForecast,
+  calculateEarningTargets,
   createDebt,
   defaultPaymentAmount,
   editDebt,
@@ -186,6 +188,63 @@ test('applyPayment advances monthly due dates and undo restores the debt', () =>
   assert.throws(() => applyPayment(paidOff, { amount: 1, date: TODAY }))
 })
 
+test('weekly and biweekly schedules advance, project, forecast, and undo correctly', () => {
+  const created = createDebt({
+    name: 'Weekly loan',
+    type: 'sloan',
+    totalAmount: 4000,
+    remainingBalance: 4000,
+    monthlyPayment: 1000,
+    frequency: 'weekly',
+    nextDueDate: '2027-01-04',
+    notes: '',
+  })
+  assert.equal(created.frequency, 'weekly')
+  assert.equal(created.monthlyPayment, 1000)
+
+  const weekly = debt({
+    totalAmount: 4000,
+    remainingBalance: 4000,
+    monthlyPayment: 1000,
+    frequency: 'weekly',
+    nextDueDate: '2027-01-04',
+  })
+  assert.equal(advanceDueDate(weekly.nextDueDate, 'weekly', 3), '2027-01-25')
+  assert.equal(projectPayoff(weekly, TODAY).finalDate, '2027-01-25')
+  assert.deepEqual(
+    buildForecast([weekly], TODAY).flatMap((bucket) => bucket.items.map((item) => item.date)),
+    ['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25'],
+  )
+
+  const paidAhead = applyPayment(weekly, { amount: 2000, date: TODAY })
+  assert.equal(paidAhead.nextDueDate, '2027-01-18')
+  assert.equal(paidAhead.payments[0].cyclesAdvanced, 2)
+  assert.equal(undoPayment(paidAhead, paidAhead.payments[0].id).nextDueDate, '2027-01-04')
+
+  const biweekly = debt({
+    totalAmount: 5000,
+    remainingBalance: 5000,
+    monthlyPayment: 1000,
+    frequency: 'biweekly',
+    nextDueDate: '2027-01-01',
+  })
+  assert.equal(advanceDueDate(biweekly.nextDueDate, 'biweekly', 4), '2027-02-26')
+  assert.equal(projectPayoff(biweekly, TODAY).finalDate, '2027-02-26')
+  const biweeklyPaid = applyPayment(biweekly, { amount: 1000, date: TODAY })
+  const biweeklyUndone = undoPayment(biweeklyPaid, biweeklyPaid.payments[0].id)
+  assert.equal(biweeklyUndone.nextDueDate, '2027-01-01')
+  assert.equal(
+    reapplyPayment(biweeklyUndone, biweeklyPaid.payments[0]).nextDueDate,
+    '2027-01-15',
+  )
+
+  const summary = summarizeDebts(
+    [{ ...weekly, totalAmount: 10000, remainingBalance: 10000 }, biweekly],
+    TODAY,
+  )
+  assert.equal(summary.monthlyCommitment, 6500)
+})
+
 test('one-time debts stay on their single due date', () => {
   const bill = debt({
     name: 'Credit card',
@@ -327,6 +386,15 @@ test('validation flags installments that would take over 100 years', () => {
     nextDueDate: '2027-08-21',
   })
   assert.equal(ok.monthlyPayment, undefined)
+  const weeklyTooSmall = validateDebtInput({
+    name: 'Weekly loan',
+    totalAmount: 10000,
+    remainingBalance: 10000,
+    frequency: 'weekly',
+    monthlyPayment: 1,
+    nextDueDate: '2027-08-21',
+  })
+  assert.match(weeklyTooSmall.monthlyPayment, /over \d+ years/)
   assert.equal(isLongPayoff({ done: false, paymentsLeft: MAX_PAYOFF_MONTHS + 1 }), true)
 })
 
@@ -346,6 +414,14 @@ test('monthly due caps the final installment at the remaining balance', () => {
   assert.equal(summary.monthlyCommitment, 1500)
   assert.equal(summary.unrealisticCount, 0)
 
+  const shortWeekly = debt({
+    id: 'debt_short_weekly',
+    remainingBalance: 500,
+    monthlyPayment: 1000,
+    frequency: 'weekly',
+  })
+  assert.equal(summarizeDebts([shortWeekly], TODAY).monthlyCommitment, 500)
+
   const tiny = debt({
     id: 'debt_tiny',
     totalAmount: 10000,
@@ -354,6 +430,12 @@ test('monthly due caps the final installment at the remaining balance', () => {
     nextDueDate: '2027-08-21',
   })
   assert.equal(summarizeDebts([tiny], TODAY).unrealisticCount, 1)
+})
+
+test('earning targets distribute monthly due across 30 days', () => {
+  assert.deepEqual(calculateEarningTargets(6000), { daily: 200, weekly: 1400 })
+  assert.deepEqual(calculateEarningTargets(1001), { daily: 33.37, weekly: 233.57 })
+  assert.deepEqual(calculateEarningTargets(0), { daily: 0, weekly: 0 })
 })
 
 test('normalization survives messy imports and drops invalid entries', () => {
@@ -405,6 +487,28 @@ test('calendar export creates reminders for active debts and escapes text', () =
   const overdue = debt({ remainingBalance: 2000, monthlyPayment: 1000, nextDueDate: '2026-12-10', anchorDay: 10 })
   const overdueIcs = buildDueDatesIcs([overdue], TODAY, { occurrences: 1 })
   assert.match(overdueIcs.content, /DTSTART;VALUE=DATE:20261220/)
+})
+
+test('calendar export includes recurring weekly and biweekly dates', () => {
+  const weekly = debt({
+    frequency: 'weekly',
+    nextDueDate: '2027-01-04',
+  })
+  const biweekly = debt({
+    id: 'biweekly-debt',
+    frequency: 'biweekly',
+    nextDueDate: '2027-01-01',
+  })
+  const { content, eventCount } = buildDueDatesIcs([weekly, biweekly], TODAY, {
+    occurrences: 3,
+  })
+  assert.equal(eventCount, 6)
+  assert.match(content, /DTSTART;VALUE=DATE:20270104/)
+  assert.match(content, /DTSTART;VALUE=DATE:20270111/)
+  assert.match(content, /DTSTART;VALUE=DATE:20270118/)
+  assert.match(content, /DTSTART;VALUE=DATE:20270101/)
+  assert.match(content, /DTSTART;VALUE=DATE:20270115/)
+  assert.match(content, /DTSTART;VALUE=DATE:20270129/)
 })
 
 test('reapplyPayment restores a removed payment', () => {

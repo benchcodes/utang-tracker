@@ -8,6 +8,8 @@ import {
   getType,
   isLongPayoff,
   isPaid,
+  isRecurringFrequency,
+  paymentFrequencyLabel,
   projectPayoff,
 } from '../lib/debts.js'
 import { formatMoney } from '../lib/format.js'
@@ -102,9 +104,9 @@ function DebtCard({ debt, today, hidden, onOpenDebt, onPay }) {
 
       <dl className="debt-facts">
         <div>
-          <dt>{debt.frequency === 'monthly' ? 'Monthly due' : 'Payment type'}</dt>
+          <dt>{isRecurringFrequency(debt.frequency) ? paymentFrequencyLabel(debt.frequency) : 'Payment type'}</dt>
           <dd>
-            {debt.frequency === 'monthly'
+            {isRecurringFrequency(debt.frequency)
               ? formatMoney(debt.monthlyPayment, hidden)
               : 'One-time'}
           </dd>

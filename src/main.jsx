@@ -12,6 +12,14 @@ createRoot(document.getElementById('root')).render(
   </StrictMode>,
 )
 
+const appLoader = document.getElementById('app-loader')
+if (appLoader) {
+  window.setTimeout(() => {
+    appLoader.classList.add('app-loader-exit')
+    window.setTimeout(() => appLoader.remove(), 240)
+  }, 450)
+}
+
 // Register the generated offline service worker in production builds.
 // Resolve it relative to the manifest so subpath deployments keep working.
 registerServiceWorker()

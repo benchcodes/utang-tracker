@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { dueInfo, formatDate, isISODate } from '../lib/dates.js'
-import { defaultPaymentAmount } from '../lib/debts.js'
+import { defaultPaymentAmount, isRecurringFrequency } from '../lib/debts.js'
 import {
   formatAmountInput,
   formatMoney,
@@ -13,7 +13,10 @@ import Modal from '../components/Modal.jsx'
 
 function quickOptionsFor(debt) {
   const options = []
-  if (debt.frequency === 'monthly' && debt.monthlyPayment < debt.remainingBalance - 0.004) {
+  if (
+    isRecurringFrequency(debt.frequency) &&
+    debt.monthlyPayment < debt.remainingBalance - 0.004
+  ) {
     options.push({ id: 'installment', label: 'Installment', value: round2(debt.monthlyPayment) })
   }
   options.push({ id: 'full', label: 'Full balance', value: round2(debt.remainingBalance) })

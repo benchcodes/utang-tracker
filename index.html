@@ -27,6 +27,89 @@
         }
       })()
     </script>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      :root:has(> head > meta[name="color-scheme"][content="light"]) {
+        color-scheme: light;
+      }
+      :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+        color-scheme: dark;
+      }
+      .app-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: grid;
+        place-items: center;
+        background: light-dark(#f4f0e6, #0e1713);
+        color: light-dark(#14271d, #f6faf7);
+        opacity: 1;
+        transition: opacity 220ms ease;
+      }
+      .app-loader-content {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        font: 700 18px/1.2 system-ui, sans-serif;
+      }
+      .app-loader-mark {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 64px;
+        height: 64px;
+        border-radius: 20px;
+        background: #1e4a38;
+        color: #ddf06a;
+        font: 700 36px/1 Georgia, serif;
+        animation: app-loader-pulse 1s ease-in-out infinite alternate;
+      }
+      .app-loader-mark::after {
+        position: absolute;
+        right: -3px;
+        bottom: -3px;
+        width: 13px;
+        height: 13px;
+        border: 3px solid light-dark(#f4f0e6, #0e1713);
+        border-radius: 50%;
+        background: #ddf06a;
+        content: '';
+      }
+      .app-loader-spinner {
+        width: 24px;
+        height: 24px;
+        border: 3px solid light-dark(rgba(18, 55, 42, 0.16), rgba(226, 240, 230, 0.16));
+        border-top-color: light-dark(#12372a, #a9dfbb);
+        border-radius: 50%;
+        animation: app-loader-spin 750ms linear infinite;
+      }
+      .app-loader-exit {
+        opacity: 0;
+        pointer-events: none;
+      }
+      @keyframes app-loader-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes app-loader-pulse {
+        to {
+          transform: scale(1.05);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .app-loader-mark,
+        .app-loader-spinner {
+          animation: none;
+        }
+        .app-loader {
+          transition-duration: 1ms;
+        }
+      }
+    </style>
     <meta
       name="description"
       content="Track SPayLater, Sloan, personal utang, and more. See what is due, record payments, and find out when you will be debt-free."
@@ -42,6 +125,13 @@
     <title>Utang Tracker — Due dates &amp; debt-free date</title>
   </head>
   <body>
+    <div id="app-loader" class="app-loader" role="status" aria-label="Loading Utang Tracker">
+      <div class="app-loader-content">
+        <span class="app-loader-mark" aria-hidden="true">₱</span>
+        <span>Utang Tracker</span>
+        <span class="app-loader-spinner" aria-hidden="true"></span>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

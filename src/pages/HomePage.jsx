@@ -1,5 +1,11 @@
 import { addDays, formatDate, formatMonthYear, formatWeekdayLong, dueInfo } from '../lib/dates.js'
-import { DEBT_TYPES, defaultPaymentAmount, getType } from '../lib/debts.js'
+import {
+  DEBT_TYPES,
+  calculateEarningTargets,
+  defaultPaymentAmount,
+  getType,
+  isRecurringFrequency,
+} from '../lib/debts.js'
 import { formatMoney, formatMoneyParts } from '../lib/format.js'
 import Icon from '../components/Icon.jsx'
 import ProgressBar from '../components/ProgressBar.jsx'
@@ -68,6 +74,40 @@ function AkinSnapshot({ summary, hidden, onOpen }) {
         <Icon name="chevronRight" size={19} />
       </span>
     </button>
+  )
+}
+
+function EarningTargets({ monthlyDue, hidden }) {
+  if (monthlyDue <= 0) return null
+  const targets = calculateEarningTargets(monthlyDue)
+
+  return (
+    <section className="earning-target-card" aria-labelledby="earning-target-title">
+      <div className="earning-target-head">
+        <span className="earning-target-icon" aria-hidden="true">
+          <Icon name="wallet" size={20} />
+        </span>
+        <div>
+          <h2 id="earning-target-title" className="earning-target-title">
+            Earning target
+          </h2>
+          <p className="earning-target-copy">
+            To cover the average monthly due of {formatMoney(monthlyDue, hidden)}
+          </p>
+        </div>
+      </div>
+      <dl className="earning-target-values">
+        <div>
+          <dt>Per day</dt>
+          <dd>{formatMoney(targets.daily, hidden)}</dd>
+        </div>
+        <div>
+          <dt>Per week</dt>
+          <dd>{formatMoney(targets.weekly, hidden)}</dd>
+        </div>
+      </dl>
+      <p className="earning-target-note">Based on spreading the monthly due across 30 days.</p>
+    </section>
   )
 }
 
@@ -200,7 +240,7 @@ export default function HomePage({
   const laterItems = active.filter(({ debt }) => !weekIds.has(debt.id))
   const dueSoon = (weekItems.length > 0 ? laterItems : active).slice(0, 4)
   const weekTotal = weekItems.reduce((sum, { debt }) => sum + defaultPaymentAmount(debt), 0)
-  const monthlyCount = active.filter((item) => item.debt.frequency === 'monthly').length
+  const monthlyCount = active.filter((item) => isRecurringFrequency(item.debt.frequency)).length
   const closest = summary.closestToDone
 
   return (
@@ -282,12 +322,12 @@ export default function HomePage({
                 </span>
                 <span className="hero-stat-note">
                   {summary.unrealisticCount > 0
-                    ? 'Check monthly installments'
+                    ? 'Check installment amounts'
                     : `${summary.countdown} · if on time`}
                 </span>
               </div>
               <div>
-                <span className="hero-stat-label">Monthly due</span>
+                <span className="hero-stat-label">Avg. monthly due</span>
                 <span className="hero-stat-value">{formatMoney(summary.monthlyCommitment, hidden)}</span>
                 <span className="hero-stat-note">
                   {monthlyCount} recurring installment{monthlyCount === 1 ? '' : 's'}
@@ -297,6 +337,8 @@ export default function HomePage({
           </>
         )}
       </section>
+
+      <EarningTargets monthlyDue={summary.monthlyCommitment} hidden={hidden} />
 
       {summary.overdueCount > 0 && (
         <div className="alert-strip" role="status">

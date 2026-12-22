@@ -6,6 +6,25 @@
  */
 export const RELEASES = [
   {
+    version: '1.4.0',
+    date: '2026-12-22',
+    title: 'Daily at weekly earning target',
+    highlights: [
+      'Makikita sa Home kung magkano ang target kitain o itabi kada araw at kada linggo para ma-cover ang average monthly due.',
+      'Naka-base ang estimate sa 30 araw kada buwan; puwedeng i-hide kasama ng ibang amounts.',
+    ],
+  },
+  {
+    version: '1.3.0',
+    date: '2026-12-22',
+    title: 'Weekly at biweekly na hulog',
+    highlights: [
+      'Puwede nang mag-set ng weekly, every 2 weeks, monthly, o one-time na schedule sa bawat utang.',
+      'Tamang due dates na ang payoff plan, calendar, payment recording, at what-if simulator para sa bawat recurring schedule.',
+      'Ipinapakita ng monthly due ang average na katumbas ng weekly at biweekly na hulog.',
+    ],
+  },
+  {
     version: '1.2.1',
     date: '2026-12-22',
     title: 'Mas tumpak na debt-free date at monthly due',

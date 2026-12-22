@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { addDays, formatDate, isISODate, parseISODate } from '../lib/dates.js'
 import {
   DEBT_TYPES,
+  isRecurringFrequency,
   isLongPayoff,
+  paymentFrequencyLabel,
   projectPayoff,
   validateDebtInput,
 } from '../lib/debts.js'
@@ -15,8 +17,16 @@ const FIELD_ORDER = ['name', 'totalAmount', 'remainingBalance', 'monthlyPayment'
 
 function dueHint(frequency, nextDueDate) {
   if (frequency === 'once') return 'Isang beses lang ito babayaran sa date na ito.'
-  if (!isISODate(nextDueDate)) return 'Uulit buwan-buwan sa araw na ito.'
+  if (!isISODate(nextDueDate)) {
+    return `Uulit ayon sa schedule: ${paymentFrequencyLabel(frequency).toLowerCase()}.`
+  }
   const parts = parseISODate(nextDueDate)
+  if (frequency === 'weekly') {
+    return `Uulit kada 7 araw simula sa ${formatDate(nextDueDate, { month: 'short', day: 'numeric' })}.`
+  }
+  if (frequency === 'biweekly') {
+    return `Uulit kada 14 araw simula sa ${formatDate(nextDueDate, { month: 'short', day: 'numeric' })}.`
+  }
   if (parts.day >= 29) {
     return `Uulit buwan-buwan tuwing ika-${parts.day}, o katapusan kung mas maikli ang buwan.`
   }
@@ -42,7 +52,7 @@ export default function DebtFormModal({ debt = null, today, onClose, onSave }) {
     remainingBalance: debt ? formatAmountInput(debt.remainingBalance) : '',
     frequency: debt?.frequency ?? 'monthly',
     monthlyPayment:
-      debt && debt.frequency === 'monthly' ? formatAmountInput(debt.monthlyPayment) : '',
+      debt && isRecurringFrequency(debt.frequency) ? formatAmountInput(debt.monthlyPayment) : '',
     nextDueDate: debt?.nextDueDate ?? addDays(today, 14),
     notes: debt?.notes ?? '',
   }))
@@ -117,7 +127,9 @@ export default function DebtFormModal({ debt = null, today, onClose, onSave }) {
       totalAmount: parseAmountInput(form.totalAmount),
       remainingBalance: parseAmountInput(form.remainingBalance),
       frequency: form.frequency,
-      monthlyPayment: form.frequency === 'monthly' ? parseAmountInput(form.monthlyPayment) : 0,
+      monthlyPayment: isRecurringFrequency(form.frequency)
+        ? parseAmountInput(form.monthlyPayment)
+        : 0,
       nextDueDate: form.nextDueDate,
       notes: form.notes.trim(),
     }
@@ -182,7 +194,7 @@ export default function DebtFormModal({ debt = null, today, onClose, onSave }) {
   const hasErrors = Object.keys(errors).length > 0
   const previewValues = valuesFromForm()
   const previewPlan =
-    form.frequency === 'monthly' &&
+    isRecurringFrequency(form.frequency) &&
     Number.isFinite(previewValues.remainingBalance) &&
     previewValues.remainingBalance > 0 &&
     Number.isFinite(previewValues.monthlyPayment) &&
@@ -192,7 +204,7 @@ export default function DebtFormModal({ debt = null, today, onClose, onSave }) {
           {
             remainingBalance: previewValues.remainingBalance,
             monthlyPayment: previewValues.monthlyPayment,
-            frequency: 'monthly',
+            frequency: form.frequency,
             nextDueDate: form.nextDueDate,
             anchorDay: parseISODate(form.nextDueDate).day,
           },
@@ -368,38 +380,29 @@ export default function DebtFormModal({ debt = null, today, onClose, onSave }) {
           </p>
 
           <fieldset className="field field-fieldset">
-            <legend className="field-label">Paano mo ito binabayaran?</legend>
-            <div className="segmented">
-              <label>
-                <input
-                  type="radio"
-                  name="debt-frequency"
-                  value="monthly"
-                  checked={form.frequency === 'monthly'}
-                  onChange={() => handleFrequencyChange('monthly')}
-                  className="visually-hidden"
-                />
-                <span>Monthly</span>
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="debt-frequency"
-                  value="once"
-                  checked={form.frequency === 'once'}
-                  onChange={() => handleFrequencyChange('once')}
-                  className="visually-hidden"
-                />
-                <span>One-time</span>
-              </label>
-            </div>
+            <legend id="debt-frequency-label" className="field-label">
+              Paano mo ito binabayaran?
+            </legend>
+            <select
+              id="debt-frequency"
+              name="frequency"
+              className="input"
+              aria-labelledby="debt-frequency-label"
+              value={form.frequency}
+              onChange={(event) => handleFrequencyChange(event.target.value)}
+            >
+              <option value="monthly">Monthly</option>
+              <option value="biweekly">Every 2 weeks</option>
+              <option value="weekly">Weekly</option>
+              <option value="once">One-time</option>
+            </select>
           </fieldset>
 
           <div className="field-row">
-            {form.frequency === 'monthly' && (
+            {isRecurringFrequency(form.frequency) && (
               <div className="field">
                 <label htmlFor="debt-monthly" className="field-label">
-                  Monthly installment
+                  Installment amount
                 </label>
                 <div className="input-wrap">
                   <span className="input-prefix" aria-hidden="true">
@@ -433,7 +436,7 @@ export default function DebtFormModal({ debt = null, today, onClose, onSave }) {
 
             <div className="field">
               <label htmlFor="debt-due" className="field-label">
-                {form.frequency === 'monthly'
+                {isRecurringFrequency(form.frequency)
                   ? isEdit
                     ? 'Next due date'
                     : 'First payment date'
@@ -469,7 +472,7 @@ export default function DebtFormModal({ debt = null, today, onClose, onSave }) {
               <Icon name={previewLong ? 'alert' : 'info'} size={15} />
               <span>
                 {previewLong
-                  ? `≈ ${previewPlan.paymentsLeft.toLocaleString('en-PH')} payments · over ${Math.floor(previewPlan.paymentsLeft / 12)} years. Check the monthly installment.`
+                  ? `≈ ${previewPlan.paymentsLeft.toLocaleString('en-PH')} payments · over ${Math.floor(previewPlan.monthsLeft / 12)} years. Check the installment amount.`
                   : `≈ ${previewPlan.paymentsLeft} payment${previewPlan.paymentsLeft === 1 ? '' : 's'} · last payment ${formatDate(previewPlan.finalDate, { month: 'short', day: 'numeric', year: 'numeric' })}`}
               </span>
             </p>

@@ -527,7 +527,7 @@ export default function PlanPage({
             </p>
             <p className="plan-countdown">
               {displayLong
-                ? 'Check monthly installments'
+                ? 'Check installment amounts'
                 : whatIfActive
                   ? todayDebtFree
                     ? 'Buo nang bayad sa what-if na ito.'
@@ -540,7 +540,7 @@ export default function PlanPage({
                 <span className="plan-stat-value">{formatMoney(summary.totalRemaining, hidden)}</span>
               </div>
               <div>
-                <span className="plan-stat-label">Monthly due</span>
+                <span className="plan-stat-label">Avg. monthly due</span>
                 <span className="plan-stat-value">{formatMoney(summary.monthlyCommitment, hidden)}</span>
               </div>
             </div>

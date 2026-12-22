@@ -1,5 +1,12 @@
 import { dueInfo, formatDate, formatMonthYear, humanizeUntil } from '../lib/dates.js'
-import { getType, isLongPayoff, isPaid, projectPayoff } from '../lib/debts.js'
+import {
+  getType,
+  isLongPayoff,
+  isPaid,
+  isRecurringFrequency,
+  paymentFrequencyLabel,
+  projectPayoff,
+} from '../lib/debts.js'
 import { formatMoney } from '../lib/format.js'
 import Icon from '../components/Icon.jsx'
 import Modal from '../components/Modal.jsx'
@@ -71,17 +78,17 @@ export default function DetailModal({
 
           <div className="detail-cell">
             <dt className="mini-label">
-              {debt.frequency === 'monthly' ? 'Monthly due' : 'Payment type'}
+              {isRecurringFrequency(debt.frequency) ? paymentFrequencyLabel(debt.frequency) : 'Payment type'}
             </dt>
             <dd className="detail-cell-value">
-              {debt.frequency === 'monthly' ? formatMoney(debt.monthlyPayment) : 'One-time'}
+              {isRecurringFrequency(debt.frequency) ? formatMoney(debt.monthlyPayment) : 'One-time'}
             </dd>
             <dd className="detail-cell-note">
               {paid
                 ? 'All payments logged'
-                : debt.frequency === 'monthly'
+                : isRecurringFrequency(debt.frequency)
                   ? longPayoff
-                    ? 'Check monthly installment'
+                    ? 'Check installment amount'
                     : `${plan.paymentsLeft} payment${plan.paymentsLeft === 1 ? '' : 's'} left`
                   : 'Single payment due'}
             </dd>
@@ -100,7 +107,7 @@ export default function DetailModal({
               {paid
                 ? 'Congratulations!'
                 : longPayoff
-                  ? 'Check monthly installment'
+                  ? 'Check installment amount'
                   : `${humanizeUntil(today, plan.finalDate)} · if on time`}
             </dd>
           </div>

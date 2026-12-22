@@ -1,5 +1,4 @@
 import {
-  addMonths,
   daysInMonth,
   diffDays,
   humanizeUntil,
@@ -8,7 +7,13 @@ import {
   parseISODate,
   toISODate,
 } from './dates.js'
-import { isPaid, projectPayoff, projectionBaseDate } from './debts.js'
+import {
+  advanceDueDate,
+  isPaid,
+  isRecurringFrequency,
+  projectPayoff,
+  projectionBaseDate,
+} from './debts.js'
 import { clamp, round2 } from './format.js'
 
 const EPSILON = 0.005
@@ -60,7 +65,12 @@ function projectState(state) {
   }
   const count = Math.max(1, Math.ceil((state.remaining - 0.004) / state.monthlyPayment))
   return {
-    finalDate: addMonths(state.nextDueDate, count - 1, state.anchorDay),
+    finalDate: advanceDueDate(
+      state.nextDueDate,
+      state.frequency,
+      count - 1,
+      state.anchorDay,
+    ),
     paymentsLeft: count,
   }
 }
@@ -197,19 +207,25 @@ export function simulateExtraPayments(debts, today, options = {}) {
   while (states.some((state) => state.remaining >= EPSILON) && monthGuard < MAX_MONTHS) {
     monthGuard += 1
     for (const state of states) {
-      if (state.remaining < EPSILON || !state.nextDueDate) continue
-      if (monthKey(state.nextDueDate) !== cursor) continue
-      const dueDate = state.nextDueDate
-      const installment =
-        state.frequency === 'once'
-          ? state.remaining
-          : Math.min(state.monthlyPayment, state.remaining)
-      const paid = payState(state, installment, dueDate, 'scheduled', events)
-      if (paid < EPSILON) continue
-      if (state.remaining < EPSILON) {
-        state.nextDueDate = null
-      } else if (state.frequency === 'monthly') {
-        state.nextDueDate = addMonths(dueDate, 1, state.anchorDay)
+      while (
+        state.remaining >= EPSILON &&
+        state.nextDueDate &&
+        monthKey(state.nextDueDate) === cursor
+      ) {
+        const dueDate = state.nextDueDate
+        const installment =
+          state.frequency === 'once'
+            ? state.remaining
+            : Math.min(state.monthlyPayment, state.remaining)
+        const paid = payState(state, installment, dueDate, 'scheduled', events)
+        if (paid < EPSILON) break
+        if (state.remaining < EPSILON) {
+          state.nextDueDate = null
+        } else if (isRecurringFrequency(state.frequency)) {
+          state.nextDueDate = advanceDueDate(dueDate, state.frequency, 1, state.anchorDay)
+        } else {
+          break
+        }
       }
     }
 

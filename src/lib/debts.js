@@ -1,6 +1,8 @@
 import {
+  addDays,
   addMonths,
   dueInfo,
+  diffDays,
   humanizeUntil,
   isISODate,
   monthKey,
@@ -21,7 +23,44 @@ export const DEBT_TYPE_MAP = Object.fromEntries(DEBT_TYPES.map((type) => [type.i
 export const MAX_PAYOFF_MONTHS = 1200
 
 export function isLongPayoff(plan) {
-  return Boolean(plan && !plan.done && plan.paymentsLeft > MAX_PAYOFF_MONTHS)
+  return Boolean(
+    plan &&
+      !plan.done &&
+      (plan.monthsLeft ?? plan.paymentsLeft) > MAX_PAYOFF_MONTHS,
+  )
+}
+
+export function isRecurringFrequency(frequency) {
+  return frequency !== 'once'
+}
+
+export function calculateEarningTargets(monthlyDue) {
+  const amount = round2(monthlyDue)
+  if (amount <= 0) return { daily: 0, weekly: 0 }
+  return {
+    daily: round2(amount / 30),
+    weekly: round2((amount * 7) / 30),
+  }
+}
+
+export function paymentFrequencyLabel(frequency) {
+  if (frequency === 'weekly') return 'Weekly'
+  if (frequency === 'biweekly') return 'Every 2 weeks'
+  if (frequency === 'once') return 'One-time'
+  return 'Monthly'
+}
+
+export function advanceDueDate(date, frequency, cycles = 1, anchorDay) {
+  if (frequency === 'weekly') return addDays(date, cycles * 7)
+  if (frequency === 'biweekly') return addDays(date, cycles * 14)
+  if (frequency === 'once') return date
+  return addMonths(date, cycles, anchorDay)
+}
+
+function monthsPerCycle(frequency) {
+  if (frequency === 'weekly') return 7 / 30.4375
+  if (frequency === 'biweekly') return 14 / 30.4375
+  return 1
 }
 
 export function getType(typeId) {
@@ -65,15 +104,16 @@ export function validateDebtInput(input) {
     errors.remainingBalance = 'Remaining balance cannot be more than the total amount.'
   }
 
-  if (input.frequency === 'monthly') {
-    const monthly = Number(input.monthlyPayment)
-    if (!Number.isFinite(monthly) || monthly <= 0) {
-      errors.monthlyPayment = 'Enter the monthly installment amount.'
+  if (isRecurringFrequency(input.frequency ?? 'monthly')) {
+    const installment = Number(input.monthlyPayment)
+    if (!Number.isFinite(installment) || installment <= 0) {
+      errors.monthlyPayment = 'Enter the installment amount.'
     } else if (Number.isFinite(remaining) && remaining > 0) {
-      const months = Math.ceil((remaining - 0.004) / monthly)
+      const count = Math.ceil((remaining - 0.004) / installment)
+      const months = Math.max(0, count - 1) * monthsPerCycle(input.frequency ?? 'monthly')
       if (months > MAX_PAYOFF_MONTHS) {
         const years = Math.floor(months / 12)
-        errors.monthlyPayment = `That installment would take over ${years} years to finish. Check the amount.`
+        errors.monthlyPayment = `That schedule would take over ${years} years to finish. Check the installment amount.`
       }
     }
   }
@@ -87,7 +127,9 @@ export function validateDebtInput(input) {
 
 /** Builds a new debt record from already-validated values. */
 export function createDebt(input) {
-  const frequency = input.frequency === 'once' ? 'once' : 'monthly'
+  const frequency = ['once', 'weekly', 'biweekly'].includes(input.frequency)
+    ? input.frequency
+    : 'monthly'
   const totalAmount = round2(input.totalAmount)
   const remainingBalance = clamp(round2(input.remainingBalance ?? totalAmount), 0, totalAmount)
   const { nextDueDate } = input
@@ -97,7 +139,7 @@ export function createDebt(input) {
     type: DEBT_TYPE_MAP[input.type] ? input.type : 'other',
     totalAmount,
     remainingBalance,
-    monthlyPayment: frequency === 'monthly' ? round2(input.monthlyPayment) : 0,
+    monthlyPayment: isRecurringFrequency(frequency) ? round2(input.monthlyPayment) : 0,
     frequency,
     nextDueDate,
     anchorDay: parseISODate(nextDueDate).day,
@@ -109,7 +151,9 @@ export function createDebt(input) {
 
 /** Applies edits from the debt form, keeping payment history intact. */
 export function editDebt(existing, input) {
-  const frequency = input.frequency === 'once' ? 'once' : 'monthly'
+  const frequency = ['once', 'weekly', 'biweekly'].includes(input.frequency)
+    ? input.frequency
+    : 'monthly'
   const totalAmount = round2(input.totalAmount)
   const remainingBalance = clamp(round2(input.remainingBalance ?? totalAmount), 0, totalAmount)
   const dueChanged = input.nextDueDate !== existing.nextDueDate
@@ -119,7 +163,7 @@ export function editDebt(existing, input) {
     type: DEBT_TYPE_MAP[input.type] ? input.type : 'other',
     totalAmount,
     remainingBalance,
-    monthlyPayment: frequency === 'monthly' ? round2(input.monthlyPayment) : 0,
+    monthlyPayment: isRecurringFrequency(frequency) ? round2(input.monthlyPayment) : 0,
     frequency,
     nextDueDate: input.nextDueDate,
     anchorDay: dueChanged ? parseISODate(input.nextDueDate).day : existing.anchorDay ?? parseISODate(input.nextDueDate).day,
@@ -152,9 +196,14 @@ export function normalizeDebt(raw) {
   if (!Number.isFinite(totalAmount) || totalAmount <= 0) return null
   if (!isISODate(raw.nextDueDate)) return null
 
-  const frequency = raw.frequency === 'once' ? 'once' : 'monthly'
+  const frequency = ['once', 'weekly', 'biweekly'].includes(raw.frequency)
+    ? raw.frequency
+    : 'monthly'
   let monthlyPayment = round2(raw.monthlyPayment)
-  if (frequency === 'monthly' && (!Number.isFinite(monthlyPayment) || monthlyPayment <= 0)) {
+  if (
+    isRecurringFrequency(frequency) &&
+    (!Number.isFinite(monthlyPayment) || monthlyPayment <= 0)
+  ) {
     monthlyPayment = totalAmount
   }
   if (frequency === 'once') monthlyPayment = 0
@@ -238,15 +287,22 @@ export function projectionBaseDate(debt, today) {
  */
 export function projectPayoff(debt, today) {
   if (isPaid(debt)) {
-    return { done: true, paymentsLeft: 0, baseDate: null, finalDate: null }
+    return { done: true, paymentsLeft: 0, monthsLeft: 0, baseDate: null, finalDate: null }
   }
   const count = paymentsLeft(debt)
   const baseDate = projectionBaseDate(debt, today)
   const finalDate =
     debt.frequency === 'once'
       ? baseDate
-      : addMonths(baseDate, count - 1, debt.anchorDay ?? parseISODate(baseDate).day)
-  return { done: false, paymentsLeft: count, baseDate, finalDate }
+      : advanceDueDate(
+          baseDate,
+          debt.frequency,
+          count - 1,
+          debt.anchorDay ?? parseISODate(baseDate).day,
+        )
+  const monthsLeft =
+    debt.frequency === 'once' ? 0 : diffDays(baseDate, finalDate) / 30.4375
+  return { done: false, paymentsLeft: count, monthsLeft, baseDate, finalDate }
 }
 
 /**
@@ -270,7 +326,7 @@ export function applyPayment(debt, { amount, date, note = '' }) {
   let cycles = 0
   let nextDueDate = debt.nextDueDate
 
-  if (debt.frequency === 'monthly' && debt.monthlyPayment > 0) {
+  if (isRecurringFrequency(debt.frequency) && debt.monthlyPayment > 0) {
     const installment = debt.monthlyPayment
     const totalNeeded = paymentsLeft(debt)
     if (newRemaining < 0.005) {
@@ -279,7 +335,12 @@ export function applyPayment(debt, { amount, date, note = '' }) {
       cycles = Math.min(totalNeeded - 1, Math.max(1, Math.floor((paid + 0.004) / installment)))
     }
     if (cycles > 0) {
-      nextDueDate = addMonths(nextDueDate, cycles, debt.anchorDay ?? parseISODate(nextDueDate).day)
+      nextDueDate = advanceDueDate(
+        nextDueDate,
+        debt.frequency,
+        cycles,
+        debt.anchorDay ?? parseISODate(nextDueDate).day,
+      )
     }
   }
 
@@ -307,8 +368,8 @@ export function undoPayment(debt, paymentId) {
   const newRemaining = round2(Math.min(debt.totalAmount, debt.remainingBalance + payment.amount))
   const anchorDay = debt.anchorDay ?? parseISODate(debt.nextDueDate).day
   const nextDueDate =
-    debt.frequency === 'monthly' && payment.cyclesAdvanced > 0
-      ? addMonths(debt.nextDueDate, -payment.cyclesAdvanced, anchorDay)
+    isRecurringFrequency(debt.frequency) && payment.cyclesAdvanced > 0
+      ? advanceDueDate(debt.nextDueDate, debt.frequency, -payment.cyclesAdvanced, anchorDay)
       : debt.nextDueDate
 
   return {
@@ -325,8 +386,8 @@ export function reapplyPayment(debt, payment) {
   const newRemaining = round2(Math.max(0, debt.remainingBalance - payment.amount))
   const anchorDay = debt.anchorDay ?? parseISODate(debt.nextDueDate).day
   const nextDueDate =
-    debt.frequency === 'monthly' && payment.cyclesAdvanced > 0
-      ? addMonths(debt.nextDueDate, payment.cyclesAdvanced, anchorDay)
+    isRecurringFrequency(debt.frequency) && payment.cyclesAdvanced > 0
+      ? advanceDueDate(debt.nextDueDate, debt.frequency, payment.cyclesAdvanced, anchorDay)
       : debt.nextDueDate
   return {
     ...debt,
@@ -351,7 +412,14 @@ export function summarizeDebts(debts, today) {
       paidCount += 1
       continue
     }
-    if (debt.frequency === 'monthly') monthlyCommitment += defaultPaymentAmount(debt)
+    if (isRecurringFrequency(debt.frequency)) {
+      const paymentsPerYear =
+        debt.frequency === 'weekly' ? 52 : debt.frequency === 'biweekly' ? 26 : 12
+      monthlyCommitment += Math.min(
+        debt.remainingBalance,
+        debt.monthlyPayment * (paymentsPerYear / 12),
+      )
+    }
     const projection = projectPayoff(debt, today)
     if (isLongPayoff(projection)) unrealisticCount += 1
     activeItems.push({ debt, projection })
@@ -427,7 +495,7 @@ export function buildForecast(debts, today) {
       const date =
         debt.frequency === 'once' || index === 0
           ? plan.baseDate
-          : addMonths(plan.baseDate, index, anchorDay)
+          : advanceDueDate(plan.baseDate, debt.frequency, index, anchorDay)
 
       const key = monthKey(date)
       if (!buckets.has(key)) {

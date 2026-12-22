@@ -142,6 +142,30 @@ test('what-if handles a single monthly utang and ignores invalid inputs', () => 
   assert.equal(empty.forecast[3].total, 1000)
 })
 
+test('what-if processes every weekly due date inside the same month', () => {
+  const weekly = createDebt({
+    name: 'Weekly loan',
+    type: 'sloan',
+    totalAmount: 4000,
+    remainingBalance: 4000,
+    monthlyPayment: 1000,
+    frequency: 'weekly',
+    nextDueDate: '2027-01-04',
+    notes: '',
+  })
+  const base = summarizeDebts([weekly], TODAY)
+  const sim = simulateExtraPayments([weekly], TODAY, { monthlyExtra: 0, lumpSum: 0 })
+
+  assert.equal(base.debtFreeDate, '2027-01-25')
+  assert.equal(sim.debtFreeDate, base.debtFreeDate)
+  assert.equal(sim.forecast.length, 1)
+  assert.equal(sim.forecast[0].total, 4000)
+  assert.deepEqual(
+    sim.forecast[0].items.map((item) => item.date),
+    ['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25'],
+  )
+})
+
 test('what-if keeps overdue catch-up and one-time schedules coherent', () => {
   const overdue = createDebt({
     name: 'Overdue Sloan',

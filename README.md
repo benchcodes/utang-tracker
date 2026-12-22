@@ -8,12 +8,12 @@ It is a standalone installable PWA in this folder. All data stays on your device
 
 ## Features
 
-- **Home dashboard** — total remaining balance, percent paid, monthly due, projected debt-free month, overdue alert, a **Sa Akin snapshot** with the total still collectible, and a **Due this week** strip (today through the next 7 days) above the Up next list. Each week card has a Pay button for quick recording.
-- **Utang list** — status chips (overdue, due today, due soon, upcoming, paid), progress, remaining balance, monthly due, per-debt payoff month and payments left. Filter by type or paid status with count badges; the filter row stays pinned under the top bar while scrolling.
+- **Home dashboard** — total remaining balance, percent paid, average monthly due, daily and weekly earning targets to cover it, projected debt-free month, overdue alert, a **Sa Akin snapshot** with the total still collectible, and a **Due this week** strip (today through the next 7 days) above the Up next list. Each week card has a Pay button for quick recording.
+- **Utang list** — status chips (overdue, due today, due soon, upcoming, paid), progress, remaining balance, payment schedule and installment amount, per-debt payoff month and payments left. Filter by type or paid status with count badges; the filter row stays pinned under the top bar while scrolling.
 - **Sa Akin list** — a separate list of people who owe you, with initials avatars, remaining balance out of the total, collected progress, optional due date, optional monthly payment, notes, and status chips (overdue, due today/soon, walang due, bayad na). Filter by **May balanse**, **Bayad na**, or **Lahat** (with count badges and a sticky filter row), with a summary of total remaining, total collected, people with a balance, expected monthly collections, and overdue amounts. Receivables stay separate from the utang payoff plan.
-- **Add / edit utang** — five types, monthly installment or one-time payment, due date, notes. Forms validate as you go and guard unsaved changes.
+- **Add / edit utang** — five types, monthly, every-two-weeks, weekly, or one-time schedules, per-installment amount, due date, and notes. Forms validate as you go and guard unsaved changes.
 - **Add / edit may utang sa akin** — name, total amount, remaining balance (starts synced to the total until you edit it), monthly or one-time payment type, monthly amount for recurring entries, optional due date, and notes. Validation catches missing names, non-positive totals, invalid monthly payments, and remaining balances above the total; unsaved edits are guarded before closing.
-- **Record payments** — prefilled installment or full balance, quick amount chips, payment date, optional note, and a live “new balance after this payment” preview. Monthly due dates advance by the number of installments covered; full payment marks the utang paid off.
+- **Record payments** — prefilled installment or full balance, quick amount chips, payment date, optional note, and a live “new balance after this payment” preview. Recurring due dates advance by the number of installments covered; full payment marks the utang paid off.
 - **Record payments from may utang sa akin** — prefilled monthly payment when one is set (or the full remaining balance otherwise), **Monthly**, **Half balance**, and **Full balance** quick chips, payment date (today or earlier), optional note, and a live preview of the new balance. Partial payments keep the entry open; a full payment marks it **Bayad na**. Overpayments and future dates are blocked.
 - **Payment history** — view all payments per utang or per person, with date and note, delete a payment (its amount goes back to the remaining balance), and undo it from the toast. Deleting an entry and clearing all data can also be undone from the toast.
 - **Plan tab** — debt-free month and countdown, payoff order (soonest finish first) with progress bars, a monthly calendar with daily payment details and monthly cash-flow totals, plus a month-by-month breakdown. Overdue utang is flagged and planned as a catch-up payment today.
@@ -22,8 +22,8 @@ It is a standalone installable PWA in this folder. All data stays on your device
 - **Dark mode** — follows your device by default, or force **System / Light / Dark** in Settings. Your choice is applied before first paint (no theme flash), stays in sync across open tabs, and updates the browser `theme-color` to match.
 - **Privacy** — hide amounts on Home, Utang, and Sa Akin with the eye button or the Settings switch. What-if inputs and simulated totals are masked too. Free-text notes are not masked, so avoid writing amounts there if you share your screen.
 - **Backup & restore** — export a JSON backup of your utang, may utang sa akin, and payment history, then import it on the same or another device. Invalid files show a clear inline error.
-- **Calendar reminders** — download a `.ics` with the next 12 due dates per active monthly utang (one for one-time utang), each with a 1-day reminder. Open it with your phone's calendar app.
-- **Installable & offline** — web app manifest, home-screen icons, and a service worker that precaches the production build after the first online load.
+- **Calendar reminders** — download a `.ics` with the next 12 due dates per active recurring utang (one for one-time utang), each with a 1-day reminder. Open it with your phone's calendar app.
+- **Installable & offline** — web app manifest, home-screen icons, an animated branded launch screen, and a service worker that precaches the production build after the first online load.
 - **Update button & What’s New** — when a new build has been downloaded and is waiting, a “May bagong version. Refresh para ma-update.” bar appears at the top with a **Refresh** button. **Settings → What’s new** lists the latest release notes, keeps older updates in a collapsible section, and includes its own **Refresh** button to activate a waiting update or reload to check. First installs never show the update bar.
 - **Sample data** — load four sample utang and four sample people who owe you to explore the app, then replace or clear both lists anytime.
 
@@ -52,7 +52,7 @@ The production build uses relative paths, so `dist/` can be hosted at a domain r
 
 ```bash
 npm run lint      # ESLint
-npm test          # 36 unit tests for dates, payments, projections, backups, receivables, calendar export, theme preference, what-if simulation, amount input parsing, and release notes
+npm test          # unit tests for dates, payments, projections, backups, receivables, calendar export, theme preference, what-if simulation, amount input parsing, and release notes
 npm run icons     # regenerate PWA icons from scripts/generate-icons.mjs
 ```
 
@@ -128,11 +128,12 @@ For every update:
 
 - Dates are stored as plain `YYYY-MM-DD` calendar dates and formatted locally, avoiding timezone shifts.
 - **Due states:** overdue (before today), today, soon (within 7 days), upcoming, or paid.
-- **Monthly installments:** recording a payment equal to at least one installment advances the next due date by the installments covered (for example, ₱3,000 on a ₱1,500 installment moves it two months). A final payment that clears the balance marks the utang paid. Payments smaller than one installment reduce the balance without moving the due date.
+- **Recurring installments:** each installment amount is paid monthly, every 2 weeks, or weekly. Recording a payment equal to at least one installment advances the next due date by the installments covered; for example, ₱3,000 on a ₱1,500 installment advances two schedule periods. A final payment that clears the balance marks the utang paid. Payments smaller than one installment reduce the balance without moving the due date.
 - **Month-end anchors:** monthly due dates keep the day they were created with (e.g. the 31st), clamped to the last day of shorter months, then restored when a month has that day again.
-- **Monthly due total:** recurring monthly installments only, not one-time balances. Each active utang contributes at most its remaining balance, so a final smaller installment is counted correctly.
-- **Amount inputs:** accept plain numbers, comma or dot thousands separators (`1,500`, `1.500`, `1.500.000`), and `k` shorthand (`1.5k` = ₱1,500). A monthly installment that would take more than 100 years to finish is flagged and blocked until corrected.
-- **Payoff date:** calculated by spreading the remaining balance across the installment amount, starting from the next due date. If the utang is overdue, the plan assumes you catch up **today** and then pay on each monthly due date. One-time utang finishes on its due date (or today if overdue).
+- **Monthly due estimate:** recurring schedules only, not one-time balances. Weekly and every-two-weeks installments are converted to average monthly amounts (52 or 26 payments per year); each debt's installment is capped at its remaining balance.
+- **Earning targets:** the Home dashboard divides the average monthly due across 30 days and multiplies that daily amount by 7 for a weekly target. These are set-aside estimates, not income or expense guarantees.
+- **Amount inputs:** accept plain numbers, comma or dot thousands separators (`1,500`, `1.500`, `1.500.000`), and `k` shorthand (`1.5k` = ₱1,500). A recurring installment that would take more than 100 years to finish is flagged and blocked until corrected.
+- **Payoff date:** calculated by spreading the remaining balance across the installment amount and schedule, starting from the next due date. If the utang is overdue, the plan assumes you catch up **today** and then pay on the schedule. One-time utang finishes on its due date (or today if overdue).
 - **Sa Akin due states:** an entry can have no due date (**Walang due**), or a plain `YYYY-MM-DD` due date that shows overdue, today, or soon. Payment dates default to today and cannot be in the future; recording a payment reduces the remaining balance, and deleting a payment or undoing it adds the amount back.
 - **Sa Akin monthly payment:** optional and separate from the due date. When set, **Record payment** starts with that amount, the quick chips include **Monthly**, the card and detail view show it, and the detail view estimates how many monthly payments remain. Recording a payment does not advance the due date automatically; update the due date when you agree on a new one. The Sa Akin summary adds up expected monthly collections from active entries with a monthly payment (capped at each remaining balance).
 - **Receivables are separate from utang:** the Home dashboard, debt-free date, and Plan tab forecast only count utang; Sa Akin has its own summary and filters.
