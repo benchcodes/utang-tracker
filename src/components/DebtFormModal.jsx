@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { addDays, formatMonthYear, isISODate, parseISODate } from '../lib/dates.js'
+import { addDays, formatDate, isISODate, parseISODate } from '../lib/dates.js'
 import {
   DEBT_TYPES,
   isLongPayoff,
@@ -433,7 +433,11 @@ export default function DebtFormModal({ debt = null, today, onClose, onSave }) {
 
             <div className="field">
               <label htmlFor="debt-due" className="field-label">
-                {form.frequency === 'monthly' ? 'Next due date' : 'Due date'}
+                {form.frequency === 'monthly'
+                  ? isEdit
+                    ? 'Next due date'
+                    : 'First payment date'
+                  : 'Due date'}
               </label>
               <input
                 ref={nextDueDateRef}
@@ -466,7 +470,7 @@ export default function DebtFormModal({ debt = null, today, onClose, onSave }) {
               <span>
                 {previewLong
                   ? `≈ ${previewPlan.paymentsLeft.toLocaleString('en-PH')} payments · over ${Math.floor(previewPlan.paymentsLeft / 12)} years. Check the monthly installment.`
-                  : `≈ ${previewPlan.paymentsLeft} payment${previewPlan.paymentsLeft === 1 ? '' : 's'} · debt-free by ${formatMonthYear(previewPlan.finalDate, { month: 'short', year: 'numeric' })}`}
+                  : `≈ ${previewPlan.paymentsLeft} payment${previewPlan.paymentsLeft === 1 ? '' : 's'} · last payment ${formatDate(previewPlan.finalDate, { month: 'short', day: 'numeric', year: 'numeric' })}`}
               </span>
             </p>
           )}

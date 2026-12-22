@@ -224,6 +224,20 @@ test('projection marks overdue debts as catch-up-today and finishes on schedule'
   assert.equal(scheduledPlan.finalDate, '2027-03-15')
 })
 
+test('projection uses the first payment date to calculate the final installment date', () => {
+  const installmentDebt = debt({
+    totalAmount: 18000,
+    remainingBalance: 18000,
+    monthlyPayment: 2000,
+    nextDueDate: '2027-01-11',
+    anchorDay: 11,
+  })
+  const plan = projectPayoff(installmentDebt, TODAY)
+
+  assert.equal(plan.paymentsLeft, 9)
+  assert.equal(plan.finalDate, '2027-09-11')
+})
+
 test('sample data summary, payoff order, and forecast reconcile', () => {
   const debts = createSampleDebts(TODAY)
   const summary = summarizeDebts(debts, TODAY)
