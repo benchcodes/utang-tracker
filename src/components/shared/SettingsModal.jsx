@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
-import Icon from '../components/Icon.jsx'
-import Modal from '../components/Modal.jsx'
-import { LATEST_RELEASE, RELEASES, formatReleaseDate } from '../lib/releases.js'
+import Icon from './Icon.jsx'
+import Modal from './Modal.jsx'
+import { LATEST_RELEASE, RELEASES, formatReleaseDate } from '../../lib/releases.js'
 
 const THEME_CHOICES = [
   { value: 'system', label: 'System' },

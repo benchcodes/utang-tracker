@@ -1,27 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
-import { formatDate, isISODate } from '../lib/dates.js'
-import { formatAmountInput, formatMoney, parseAmountInput, round2, sanitizeAmountInput } from '../lib/format.js'
-import { defaultReceivablePayment, receivableDueInfo } from '../lib/receivables.js'
-import Icon from '../components/Icon.jsx'
-import Modal from '../components/Modal.jsx'
+import { dueInfo, formatDate, isISODate } from '../../lib/dates.js'
+import { defaultPaymentAmount, isRecurringFrequency } from '../../lib/debts.js'
+import {
+  formatAmountInput,
+  formatMoney,
+  parseAmountInput,
+  round2,
+  sanitizeAmountInput,
+} from '../../lib/format.js'
+import Icon from '../../components/shared/Icon.jsx'
+import Modal from '../../components/shared/Modal.jsx'
 
-function quickOptionsFor(receivable) {
-  const remaining = round2(receivable.remainingBalance)
-  const monthly = round2(receivable.monthlyPayment ?? 0)
-  const half = round2(remaining / 2)
+function quickOptionsFor(debt) {
   const options = []
-  if (receivable.frequency !== 'once' && monthly > 0 && monthly < remaining - 0.004) {
-    options.push({ id: 'monthly', label: 'Monthly', value: monthly })
+  if (
+    isRecurringFrequency(debt.frequency) &&
+    debt.monthlyPayment < debt.remainingBalance - 0.004
+  ) {
+    options.push({ id: 'installment', label: 'Installment', value: round2(debt.monthlyPayment) })
   }
-  if (half > 0 && half < remaining - 0.004 && (!monthly || half !== monthly)) {
-    options.push({ id: 'half', label: 'Half balance', value: half })
-  }
-  options.push({ id: 'full', label: 'Full balance', value: remaining })
+  options.push({ id: 'full', label: 'Full balance', value: round2(debt.remainingBalance) })
   return options
 }
 
-export default function ReceivablePaymentModal({ receivable, today, onClose, onSubmit }) {
-  const initialAmount = formatAmountInput(defaultReceivablePayment(receivable))
+export default function PaymentModal({ debt, today, onClose, onSubmit }) {
+  const initialAmount = formatAmountInput(defaultPaymentAmount(debt))
   const [amount, setAmount] = useState(initialAmount)
   const [date, setDate] = useState(today)
   const [note, setNote] = useState('')
@@ -33,8 +36,8 @@ export default function ReceivablePaymentModal({ receivable, today, onClose, onS
   const amountRef = useRef(null)
   const dateRef = useRef(null)
   const keepEditingRef = useRef(null)
-  const info = receivableDueInfo(receivable, today)
-  const options = quickOptionsFor(receivable)
+  const info = dueInfo(debt.nextDueDate, today)
+  const options = quickOptionsFor(debt)
 
   useEffect(() => {
     if (discardPrompt) keepEditingRef.current?.focus()
@@ -59,8 +62,8 @@ export default function ReceivablePaymentModal({ receivable, today, onClose, onS
     const parsed = parseAmountInput(amount)
     if (!Number.isFinite(parsed) || parsed <= 0) {
       nextErrors.amount = 'Enter an amount greater than ₱0.'
-    } else if (parsed > receivable.remainingBalance + 0.004) {
-      nextErrors.amount = `Cannot be more than the remaining balance (${formatMoney(receivable.remainingBalance)}).`
+    } else if (parsed > debt.remainingBalance + 0.004) {
+      nextErrors.amount = `Cannot be more than the remaining balance (${formatMoney(debt.remainingBalance)}).`
     }
     if (!isISODate(date)) {
       nextErrors.date = 'Choose the payment date.'
@@ -120,30 +123,27 @@ export default function ReceivablePaymentModal({ receivable, today, onClose, onS
 
   const parsedAmount = parseAmountInput(amount)
   const amountValid =
-    Number.isFinite(parsedAmount) &&
-    parsedAmount > 0 &&
-    parsedAmount <= receivable.remainingBalance + 0.004
-  const applied = amountValid ? round2(Math.min(parsedAmount, receivable.remainingBalance)) : 0
-  const newBalance = amountValid ? round2(Math.max(0, receivable.remainingBalance - applied)) : null
-  const willSettle = newBalance !== null && newBalance < 0.005
-  const dueTone = info.tone === 'open' ? 'muted' : info.tone
+    Number.isFinite(parsedAmount) && parsedAmount > 0 && parsedAmount <= debt.remainingBalance + 0.004
+  const applied = amountValid ? round2(Math.min(parsedAmount, debt.remainingBalance)) : 0
+  const newBalance = amountValid ? round2(Math.max(0, debt.remainingBalance - applied)) : null
+  const willPayOff = newBalance !== null && newBalance < 0.005
 
   return (
-    <Modal labelledBy="recv-payment-title" onClose={onClose} onAttemptClose={attemptClose}>
+    <Modal labelledBy="payment-title" onClose={onClose} onAttemptClose={attemptClose}>
       <form className="modal-form" onSubmit={handleSubmit} noValidate>
         <header className="modal-head">
-          <p className="modal-eyebrow">Natanggap na bayad</p>
-          <h1 id="recv-payment-title" className="modal-title">
+          <p className="modal-eyebrow">Bayad</p>
+          <h1 id="payment-title" className="modal-title">
             Record payment
           </h1>
-          <p className="modal-sub">{receivable.name}</p>
+          <p className="modal-sub">{debt.name}</p>
         </header>
 
         <div className="modal-body">
           {discardPrompt && (
             <div className="discard-banner" role="alert">
               <p>
-                <strong>May hindi pa naka-save.</strong> Itapon ang bayad na ito?
+                <strong>May hindi pa naka-save.</strong> Itapon ang payment na ito?
               </p>
               <div className="discard-actions">
                 <button
@@ -174,14 +174,12 @@ export default function ReceivablePaymentModal({ receivable, today, onClose, onS
           <div className="pay-context">
             <div>
               <span className="mini-label">Remaining balance</span>
-              <strong className="pay-context-amount">{formatMoney(receivable.remainingBalance)}</strong>
+              <strong className="pay-context-amount">{formatMoney(debt.remainingBalance)}</strong>
             </div>
             <div className="pay-context-due">
-              <span className="mini-label">Due date</span>
-              <span className={`pay-context-date due-text-${dueTone}`}>
-                {receivable.dueDate
-                  ? formatDate(receivable.dueDate, { month: 'short', day: 'numeric', year: 'numeric' })
-                  : 'Walang due date'}
+              <span className="mini-label">Next due</span>
+              <span className={`pay-context-date due-text-${info.tone}`}>
+                {formatDate(debt.nextDueDate, { month: 'short', day: 'numeric', year: 'numeric' })}
               </span>
             </div>
           </div>
@@ -189,13 +187,13 @@ export default function ReceivablePaymentModal({ receivable, today, onClose, onS
           {info.tone === 'overdue' && (
             <p className="pay-overdue-note">
               <Icon name="alert" size={16} />
-              <span>{info.label}. Bumababa agad ang balanse pag na-record ito.</span>
+              <span>{info.label}. This payment lowers the remaining balance right away.</span>
             </p>
           )}
 
           <div className="field">
-            <label htmlFor="recv-pay-amount" className="field-label">
-              Amount received
+            <label htmlFor="pay-amount" className="field-label">
+              Amount
             </label>
             <div className="input-wrap">
               <span className="input-prefix" aria-hidden="true">
@@ -203,7 +201,7 @@ export default function ReceivablePaymentModal({ receivable, today, onClose, onS
               </span>
               <input
                 ref={amountRef}
-                id="recv-pay-amount"
+                id="pay-amount"
                 name="amount"
                 className="input"
                 type="text"
@@ -218,11 +216,11 @@ export default function ReceivablePaymentModal({ receivable, today, onClose, onS
                 required
                 data-autofocus
                 aria-invalid={Boolean(errors.amount)}
-                aria-describedby={errors.amount ? 'recv-pay-amount-error' : undefined}
+                aria-describedby={errors.amount ? 'pay-amount-error' : undefined}
               />
             </div>
             {errors.amount && (
-              <p className="field-error" id="recv-pay-amount-error">
+              <p className="field-error" id="pay-amount-error">
                 <Icon name="alert" size={14} />
                 <span>{errors.amount}</span>
               </p>
@@ -247,25 +245,16 @@ export default function ReceivablePaymentModal({ receivable, today, onClose, onS
               ))}
             </div>
 
-            {receivable.monthlyPayment > 0 && (
-              <p className="field-hint">
-                Naka-set ang monthly payment na{' '}
-                <strong>{formatMoney(receivable.monthlyPayment)}</strong>. Pwede mo pa ring
-                baguhin ang amount.
-              </p>
-            )}
-
             {newBalance !== null && (
-              <p className={`pay-preview${willSettle ? ' pay-preview-done' : ''}`} role="status">
-                <Icon name={willSettle ? 'check' : 'info'} size={17} />
-                {willSettle ? (
+              <p className={`pay-preview${willPayOff ? ' pay-preview-done' : ''}`} role="status">
+                <Icon name={willPayOff ? 'check' : 'info'} size={17} />
+                {willPayOff ? (
                   <span>
-                    <strong>Kumpleto na!</strong> Marked as paid na ang entry na ito.
+                    <strong>Mababayaran nang buo!</strong> {debt.name} will be marked as paid off.
                   </span>
                 ) : (
                   <span>
-                    Bagong balanse pagkatapos ng bayad na ito:{' '}
-                    <strong>{formatMoney(newBalance)}</strong>
+                    New balance after this payment: <strong>{formatMoney(newBalance)}</strong>
                   </span>
                 )}
               </p>
@@ -273,12 +262,12 @@ export default function ReceivablePaymentModal({ receivable, today, onClose, onS
           </div>
 
           <div className="field">
-            <label htmlFor="recv-pay-date" className="field-label">
+            <label htmlFor="pay-date" className="field-label">
               Payment date
             </label>
             <input
               ref={dateRef}
-              id="recv-pay-date"
+              id="pay-date"
               name="date"
               className="input"
               type="date"
@@ -292,25 +281,25 @@ export default function ReceivablePaymentModal({ receivable, today, onClose, onS
               onBlur={handleBlurDate}
               required
               aria-invalid={Boolean(errors.date)}
-              aria-describedby={errors.date ? 'recv-pay-date-error recv-pay-date-hint' : 'recv-pay-date-hint'}
+              aria-describedby={errors.date ? 'pay-date-error pay-date-hint' : 'pay-date-hint'}
             />
             {errors.date && (
-              <p className="field-error" id="recv-pay-date-error">
+              <p className="field-error" id="pay-date-error">
                 <Icon name="alert" size={14} />
                 <span>{errors.date}</span>
               </p>
             )}
-            <p className="field-hint" id="recv-pay-date-hint">
-              Use the date you actually received the money — today or earlier.
+            <p className="field-hint" id="pay-date-hint">
+              Use the date you actually paid — today or earlier.
             </p>
           </div>
 
           <div className="field">
-            <label htmlFor="recv-pay-note" className="field-label">
+            <label htmlFor="pay-note" className="field-label">
               Note <span className="field-optional">(optional)</span>
             </label>
             <input
-              id="recv-pay-note"
+              id="pay-note"
               name="note"
               className="input"
               type="text"
@@ -320,7 +309,7 @@ export default function ReceivablePaymentModal({ receivable, today, onClose, onS
                 setNote(event.target.value)
               }}
               maxLength={160}
-              placeholder="Hal. GCash, partial muna"
+              placeholder="Hal. GCash, half payment, extra"
               autoComplete="off"
               enterKeyHint="done"
             />

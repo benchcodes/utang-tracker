@@ -1,4 +1,4 @@
-import { dueInfo, formatDate, formatMonthYear, humanizeUntil } from '../lib/dates.js'
+import { dueInfo, formatDate, formatMonthYear, humanizeUntil } from '../../lib/dates.js'
 import {
   getType,
   isLongPayoff,
@@ -6,13 +6,13 @@ import {
   isRecurringFrequency,
   paymentFrequencyLabel,
   projectPayoff,
-} from '../lib/debts.js'
-import { formatMoney } from '../lib/format.js'
-import Icon from '../components/Icon.jsx'
-import Modal from '../components/Modal.jsx'
-import ProgressBar from '../components/ProgressBar.jsx'
-import StatusChip from '../components/StatusChip.jsx'
-import TypeTile from '../components/TypeTile.jsx'
+} from '../../lib/debts.js'
+import { formatMoney } from '../../lib/format.js'
+import Icon from '../../components/shared/Icon.jsx'
+import Modal from '../../components/shared/Modal.jsx'
+import ProgressBar from '../../components/shared/ProgressBar.jsx'
+import StatusChip from './StatusChip.jsx'
+import TypeTile from '../../components/shared/TypeTile.jsx'
 
 export default function DetailModal({
   debt,

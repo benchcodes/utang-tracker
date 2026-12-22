@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { addDays, formatDate, isISODate, parseISODate } from '../lib/dates.js'
+import { addDays, formatDate, isISODate, parseISODate } from '../../lib/dates.js'
 import {
   DEBT_TYPES,
   isRecurringFrequency,
@@ -7,11 +7,11 @@ import {
   paymentFrequencyLabel,
   projectPayoff,
   validateDebtInput,
-} from '../lib/debts.js'
-import { formatAmountInput, parseAmountInput, sanitizeAmountInput } from '../lib/format.js'
-import Icon from '../components/Icon.jsx'
-import Modal from '../components/Modal.jsx'
-import TypeTile from '../components/TypeTile.jsx'
+} from '../../lib/debts.js'
+import { formatAmountInput, parseAmountInput, sanitizeAmountInput } from '../../lib/format.js'
+import Icon from '../../components/shared/Icon.jsx'
+import Modal from '../../components/shared/Modal.jsx'
+import TypeTile from '../../components/shared/TypeTile.jsx'
 
 const FIELD_ORDER = ['name', 'totalAmount', 'remainingBalance', 'monthlyPayment', 'nextDueDate']
 

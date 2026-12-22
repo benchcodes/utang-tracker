@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { isISODate } from '../lib/dates.js'
-import { validateReceivableInput } from '../lib/receivables.js'
-import { formatAmountInput, parseAmountInput, sanitizeAmountInput } from '../lib/format.js'
-import Icon from '../components/Icon.jsx'
-import Modal from '../components/Modal.jsx'
+import { isISODate } from '../../lib/dates.js'
+import { validateReceivableInput } from '../../lib/receivables.js'
+import { formatAmountInput, parseAmountInput, sanitizeAmountInput } from '../../lib/format.js'
+import Icon from '../../components/shared/Icon.jsx'
+import Modal from '../../components/shared/Modal.jsx'
 
 const FIELD_ORDER = ['name', 'totalAmount', 'remainingBalance', 'monthlyPayment', 'dueDate']
 

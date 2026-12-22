@@ -1,5 +1,5 @@
-import { dueInfo } from '../lib/dates.js'
-import { getDebtStatus } from '../lib/debts.js'
+import { dueInfo } from '../../lib/dates.js'
+import { getDebtStatus } from '../../lib/debts.js'
 
 export default function StatusChip({ debt, today, short = false }) {
   const status = getDebtStatus(debt, today)

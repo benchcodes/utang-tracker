@@ -1,4 +1,4 @@
-import { clamp } from '../lib/format.js'
+import { clamp } from '../../lib/format.js'
 
 export default function ProgressBar({ value, label, tone = 'default', className = '' }) {
   const percent = clamp(Math.round(Number(value) || 0), 0, 100)

@@ -1,5 +1,5 @@
-import { dueInfo } from '../lib/dates.js'
-import { isReceivableSettled, receivableChipLabel } from '../lib/receivables.js'
+import { dueInfo } from '../../lib/dates.js'
+import { isReceivableSettled, receivableChipLabel } from '../../lib/receivables.js'
 
 export default function ReceivableChip({ receivable, today, short = false }) {
   let tone = 'paid'

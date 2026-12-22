@@ -1724,6 +1724,18 @@ dd {
   -webkit-overflow-scrolling: touch;
 }
 
+.chip-row::after {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  flex: 0 0 32px;
+  align-self: stretch;
+  margin-left: -8px;
+  background: linear-gradient(to right, transparent, var(--cream));
+  content: '';
+  pointer-events: none;
+}
+
 .chip-row::-webkit-scrollbar {
   display: none;
 }
@@ -1774,6 +1786,7 @@ dd {
 
 .filter-chip-debt {
   align-items: stretch;
+  flex-direction: column;
   min-height: 56px;
   padding: 7px 11px;
   border-radius: 16px;

@@ -1,15 +1,15 @@
-import { addDays, formatDate, formatMonthYear, formatWeekdayLong, dueInfo } from '../lib/dates.js'
+import { addDays, formatDate, formatMonthYear, formatWeekdayLong, dueInfo } from '../../lib/dates.js'
 import {
   DEBT_TYPES,
   calculateEarningTargets,
   defaultPaymentAmount,
   getType,
   isRecurringFrequency,
-} from '../lib/debts.js'
-import { formatMoney, formatMoneyParts } from '../lib/format.js'
-import Icon from '../components/Icon.jsx'
-import ProgressBar from '../components/ProgressBar.jsx'
-import TypeTile from '../components/TypeTile.jsx'
+} from '../../lib/debts.js'
+import { formatMoney, formatMoneyParts } from '../../lib/format.js'
+import Icon from '../../components/shared/Icon.jsx'
+import ProgressBar from '../../components/shared/ProgressBar.jsx'
+import TypeTile from '../../components/shared/TypeTile.jsx'
 
 function greetingForNow() {
   const hour = new Date().getHours()

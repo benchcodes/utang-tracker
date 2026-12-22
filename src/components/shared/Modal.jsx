@@ -35,7 +35,7 @@ export default function Modal({
       else closeRef.current?.()
     }
     const handleNativeClose = () => {
-      if (!unmounting) closeRef.current?.()
+      if (!unmounting && !dialog.open) closeRef.current?.()
     }
 
     dialog.addEventListener('cancel', handleCancel)

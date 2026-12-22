@@ -1,4 +1,4 @@
-import { getType } from '../lib/debts.js'
+import { getType } from '../../lib/debts.js'
 import Icon from './Icon.jsx'
 
 export default function TypeTile({ type, size = 'md' }) {

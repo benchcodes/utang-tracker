@@ -1,16 +1,16 @@
-import { formatDate } from '../lib/dates.js'
-import { formatMoney } from '../lib/format.js'
+import { formatDate } from '../../lib/dates.js'
+import { formatMoney } from '../../lib/format.js'
 import {
   hasMonthlyPayment,
   isReceivableSettled,
   receivableDueInfo,
   receivablePaymentsLeft,
-} from '../lib/receivables.js'
-import Icon from '../components/Icon.jsx'
-import Modal from '../components/Modal.jsx'
-import ProgressBar from '../components/ProgressBar.jsx'
-import ReceivableAvatar from '../components/ReceivableAvatar.jsx'
-import ReceivableChip from '../components/ReceivableChip.jsx'
+} from '../../lib/receivables.js'
+import Icon from '../../components/shared/Icon.jsx'
+import Modal from '../../components/shared/Modal.jsx'
+import ProgressBar from '../../components/shared/ProgressBar.jsx'
+import ReceivableAvatar from './ReceivableAvatar.jsx'
+import ReceivableChip from './ReceivableChip.jsx'
 
 export default function ReceivableDetailModal({
   receivable,

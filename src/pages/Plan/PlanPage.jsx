@@ -6,18 +6,18 @@ import {
   formatMonthKey,
   formatMonthYear,
   monthKeyToParts,
-} from '../lib/dates.js'
-import { getType } from '../lib/debts.js'
+} from '../../lib/dates.js'
+import { getType } from '../../lib/debts.js'
 import {
   formatAmountInput,
   formatMoney,
   parseAmountInput,
   sanitizeAmountInput,
-} from '../lib/format.js'
-import { simulateExtraPayments } from '../lib/whatif.js'
-import Icon from '../components/Icon.jsx'
-import ProgressBar from '../components/ProgressBar.jsx'
-import TypeTile from '../components/TypeTile.jsx'
+} from '../../lib/format.js'
+import { simulateExtraPayments } from '../../lib/whatif.js'
+import Icon from '../../components/shared/Icon.jsx'
+import ProgressBar from '../../components/shared/ProgressBar.jsx'
+import TypeTile from '../../components/shared/TypeTile.jsx'
 
 const MONTHS_PREVIEW = 6
 const FAR_PAYOFF_DAYS = 36_600

@@ -2,7 +2,7 @@ import {
   dueInfo,
   formatLongDate,
   formatMonthYear,
-} from '../lib/dates.js'
+} from '../../lib/dates.js'
 import {
   DEBT_TYPES,
   getType,
@@ -12,12 +12,12 @@ import {
   paymentFrequencyLabel,
   projectPayoff,
   summarizeBalancesByType,
-} from '../lib/debts.js'
-import { formatMoney } from '../lib/format.js'
-import Icon from '../components/Icon.jsx'
-import ProgressBar from '../components/ProgressBar.jsx'
-import StatusChip from '../components/StatusChip.jsx'
-import TypeTile from '../components/TypeTile.jsx'
+} from '../../lib/debts.js'
+import { formatMoney } from '../../lib/format.js'
+import Icon from '../../components/shared/Icon.jsx'
+import ProgressBar from '../../components/shared/ProgressBar.jsx'
+import StatusChip from './StatusChip.jsx'
+import TypeTile from '../../components/shared/TypeTile.jsx'
 
 function EmptyDebts({ onAdd, onLoadSample }) {
   return (

@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { formatDate, formatLongDate } from '../lib/dates.js'
-import { formatMoney, formatMoneyParts } from '../lib/format.js'
+import { formatDate, formatLongDate } from '../../lib/dates.js'
+import { formatMoney, formatMoneyParts } from '../../lib/format.js'
 import {
   isReceivableSettled,
   receivableDueInfo,
-} from '../lib/receivables.js'
-import Icon from '../components/Icon.jsx'
-import ProgressBar from '../components/ProgressBar.jsx'
-import ReceivableAvatar from '../components/ReceivableAvatar.jsx'
-import ReceivableChip from '../components/ReceivableChip.jsx'
+} from '../../lib/receivables.js'
+import Icon from '../../components/shared/Icon.jsx'
+import ProgressBar from '../../components/shared/ProgressBar.jsx'
+import ReceivableAvatar from './ReceivableAvatar.jsx'
+import ReceivableChip from './ReceivableChip.jsx'
 
 const FILTERS = [
   { id: 'all', label: 'Lahat' },
