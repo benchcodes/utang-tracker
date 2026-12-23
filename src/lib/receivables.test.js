@@ -4,6 +4,7 @@ import { round2 } from './format.js'
 import {
   createReceivable,
   createSampleReceivables,
+  buildReceivableForecast,
   defaultReceivablePayment,
   editReceivable,
   hasMonthlyPayment,
@@ -46,6 +47,47 @@ function receivable(overrides = {}) {
     ...overrides,
   }
 }
+
+test('receivable forecasts group monthly and one-time amounts by expected month', () => {
+  const monthly = receivable({
+    id: 'recv_monthly',
+    remainingBalance: 1200,
+    monthlyPayment: 500,
+    dueDate: '2027-01-10',
+  })
+  const overdue = receivable({
+    id: 'recv_overdue',
+    name: 'Mika',
+    frequency: 'once',
+    monthlyPayment: 0,
+    remainingBalance: 300,
+    dueDate: '2026-12-10',
+  })
+  const undated = receivable({
+    id: 'recv_undated',
+    name: 'Kuya Ben',
+    remainingBalance: 600,
+    monthlyPayment: 300,
+    dueDate: null,
+  })
+
+  const forecast = buildReceivableForecast([monthly, overdue, undated], TODAY)
+
+  assert.deepEqual(
+    forecast.map((bucket) => [
+      bucket.key,
+      bucket.total,
+      bucket.items.map((item) => [item.name, item.amount, item.date]),
+    ]),
+    [
+      ['2026-12', 600, [['Kuya Ben', 300, null], ['Mika', 300, TODAY]]],
+      ['2027-01', 800, [['Kuya Ben', 300, null], ['Ate Joy', 500, '2027-01-10']]],
+      ['2027-02', 500, [['Ate Joy', 500, '2027-02-10']]],
+      ['2027-03', 200, [['Ate Joy', 200, '2027-03-10']]],
+    ],
+  )
+  assert.equal(forecast[3].items[0].isLast, true)
+})
 
 test('receivable validation accepts optional due dates and catches invalid input', () => {
   const errors = validateReceivableInput({

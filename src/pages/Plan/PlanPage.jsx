@@ -59,6 +59,36 @@ function deltaLabel(item) {
   return ''
 }
 
+function combineForecasts(paymentForecast, receivableForecast, today) {
+  const buckets = new Map()
+  const getBucket = (key) => {
+    if (!buckets.has(key)) {
+      buckets.set(key, {
+        key,
+        total: 0,
+        received: 0,
+        items: [],
+        incomingItems: [],
+        isCurrent: key === today.slice(0, 7),
+      })
+    }
+    return buckets.get(key)
+  }
+
+  for (const bucket of paymentForecast) {
+    const combined = getBucket(bucket.key)
+    combined.total = bucket.total
+    combined.items = bucket.items
+  }
+  for (const bucket of receivableForecast) {
+    const combined = getBucket(bucket.key)
+    combined.received = bucket.total
+    combined.incomingItems = bucket.items
+  }
+
+  return [...buckets.values()].sort((a, b) => a.key.localeCompare(b.key))
+}
+
 function WhatIfSimulator({
   whatIf,
   onChangeWhatIf,
@@ -317,14 +347,25 @@ function PaymentCalendar({ forecast, today, hidden }) {
   const paymentsByDate = new Map()
   for (const payment of bucket?.items ?? []) {
     const items = paymentsByDate.get(payment.date) ?? []
-    items.push(payment)
+    items.push({ ...payment, direction: 'pay' })
+    paymentsByDate.set(payment.date, items)
+  }
+  for (const payment of bucket?.incomingItems ?? []) {
+    if (!payment.date) continue
+    const items = paymentsByDate.get(payment.date) ?? []
+    items.push({ ...payment, direction: 'receive' })
     paymentsByDate.set(payment.date, items)
   }
 
   const activeDate =
     selectedDate.slice(0, 7) === selectedMonth ? selectedDate : `${selectedMonth}-01`
   const selectedPayments = paymentsByDate.get(activeDate) ?? []
-  const selectedTotal = selectedPayments.reduce((sum, payment) => sum + payment.amount, 0)
+  const selectedPayTotal = selectedPayments
+    .filter((payment) => payment.direction === 'pay')
+    .reduce((sum, payment) => sum + payment.amount, 0)
+  const selectedReceiveTotal = selectedPayments
+    .filter((payment) => payment.direction === 'receive')
+    .reduce((sum, payment) => sum + payment.amount, 0)
 
   function moveMonth(direction) {
     const nextMonth = months[monthIndex + direction]
@@ -334,7 +375,7 @@ function PaymentCalendar({ forecast, today, hidden }) {
   }
 
   return (
-    <div className="cashflow-calendar" aria-label="Monthly payment calendar">
+    <div className="cashflow-calendar" aria-label="Monthly cash flow calendar">
       <header className="cashflow-calendar-head">
         <button
           type="button"
@@ -348,8 +389,8 @@ function PaymentCalendar({ forecast, today, hidden }) {
         <div className="cashflow-calendar-summary">
           <h3>{formatMonthKey(selectedMonth)}</h3>
           <p>
-            {formatMoney(bucket?.total ?? 0, hidden)} planned · {bucket?.items.length ?? 0}{' '}
-            payment{bucket?.items.length === 1 ? '' : 's'}
+            <span>Pay {formatMoney(bucket?.total ?? 0, hidden)}</span>
+            <span>Receive {formatMoney(bucket?.received ?? 0, hidden)}</span>
           </p>
         </div>
         <button
@@ -382,7 +423,7 @@ function PaymentCalendar({ forecast, today, hidden }) {
               type="button"
               className={`cashflow-day${date === activeDate ? ' cashflow-day-selected' : ''}${isToday ? ' cashflow-day-today' : ''}${payments.length ? ' cashflow-day-has-payments' : ''}`}
               aria-pressed={date === activeDate}
-              aria-label={`${formatDate(date, { month: 'long', day: 'numeric', year: 'numeric' })}${payments.length ? `, ${payments.length} payment${payments.length === 1 ? '' : 's'} due` : ', no payments due'}`}
+              aria-label={`${formatDate(date, { month: 'long', day: 'numeric', year: 'numeric' })}${payments.length ? `, ${payments.length} cash flow item${payments.length === 1 ? '' : 's'}` : ', no cash flow items'}`}
               onClick={() => setSelectedDate(date)}
             >
               <span>{day}</span>
@@ -400,17 +441,26 @@ function PaymentCalendar({ forecast, today, hidden }) {
         <div className="cashflow-day-head">
           <h4>{formatDate(activeDate, { weekday: 'long', month: 'long', day: 'numeric' })}</h4>
           {selectedPayments.length > 0 && (
-            <strong>{formatMoney(selectedTotal, hidden)}</strong>
+            <span className="cashflow-day-totals">
+              <strong>Pay {formatMoney(selectedPayTotal, hidden)}</strong>
+              <strong>Receive {formatMoney(selectedReceiveTotal, hidden)}</strong>
+            </span>
           )}
         </div>
         {selectedPayments.length === 0 ? (
-          <p className="cashflow-day-empty">Walang hulog sa araw na ito.</p>
+          <p className="cashflow-day-empty">Walang cash flow sa araw na ito.</p>
         ) : (
           <ul className="cashflow-payment-list">
             {selectedPayments.map((payment, index) => (
-              <li key={`${payment.debtId}-${index}`}>
-                <span>{payment.name}</span>
-                <strong>{formatMoney(payment.amount, hidden)}</strong>
+              <li
+                key={`${payment.debtId ?? payment.receivableId}-${index}`}
+                className={payment.direction === 'receive' ? 'cashflow-payment-income' : ''}
+              >
+                <span>{payment.direction === 'receive' ? `Receive · ${payment.name}` : payment.name}</span>
+                <strong>
+                  {payment.direction === 'receive' ? '+' : '−'}
+                  {formatMoney(payment.amount, hidden)}
+                </strong>
               </li>
             ))}
           </ul>
@@ -420,8 +470,165 @@ function PaymentCalendar({ forecast, today, hidden }) {
   )
 }
 
+function MonthlyCashflow({ forecast, today, hidden, whatIfActive }) {
+  const [showAllMonths, setShowAllMonths] = useState(false)
+  const visibleMonths = showAllMonths ? forecast : forecast.slice(0, MONTHS_PREVIEW)
+  const maxForecastTotal = Math.max(
+    1,
+    ...forecast.map((bucket) => bucket.total + bucket.received),
+  )
+
+  if (forecast.length === 0) return null
+
+  return (
+    <section className="section" aria-labelledby="forecast-title">
+      <div className="section-head">
+        <div>
+          <h2 id="forecast-title" className="section-title">
+            Calendar & monthly cash flow
+          </h2>
+          <p className="section-sub">See how much you need to pay and should receive each month.</p>
+        </div>
+        {whatIfActive && (
+          <span className="preview-badge">
+            <Icon name="spark" size={13} />
+            What-if
+          </span>
+        )}
+      </div>
+
+      <PaymentCalendar forecast={forecast} today={today} hidden={hidden} />
+      <h3 className="forecast-breakdown-title">Monthly breakdown</h3>
+      <div className="month-list">
+        {visibleMonths.map((bucket, index) => {
+          const barPercent = Math.max(
+            6,
+            Math.round(((bucket.total + bucket.received) / maxForecastTotal) * 100),
+          )
+          const itemCount = bucket.items.length + bucket.incomingItems.length
+          return (
+            <details
+              key={bucket.key}
+              className={`month-card${bucket.isCurrent ? ' month-card-current' : ''}${whatIfActive ? ' month-card-whatif' : ''}`}
+              open={index === 0 ? true : undefined}
+            >
+              <summary>
+                <span className="month-summary-main">
+                  <span className="month-name">{formatMonthKey(bucket.key)}</span>
+                  {bucket.isCurrent && <span className="month-badge">This month</span>}
+                  <span className="month-count">
+                    {itemCount} item{itemCount === 1 ? '' : 's'}
+                  </span>
+                </span>
+                <span className="month-cashflow-totals">
+                  <span>
+                    <span>Pay</span>
+                    <strong>{formatMoney(bucket.total, hidden)}</strong>
+                  </span>
+                  <span>
+                    <span>Receive</span>
+                    <strong>{formatMoney(bucket.received, hidden)}</strong>
+                  </span>
+                </span>
+                <Icon name="chevronDown" size={18} className="month-chevron" />
+                <span className="month-bar" aria-hidden="true">
+                  <span style={{ width: `${barPercent}%` }} />
+                </span>
+              </summary>
+              <div className="month-flow-groups">
+                {bucket.items.length > 0 && (
+                  <div className="month-flow-group">
+                    <h4>
+                      Need to pay <strong>{formatMoney(bucket.total, hidden)}</strong>
+                    </h4>
+                    <ul className="month-items">
+                      {bucket.items.map((item, itemIndex) => (
+                        <li key={`${item.debtId}-${itemIndex}`} className="month-item">
+                          <TypeTile type={item.type} size="sm" />
+                          <span className="month-item-main">
+                            <span className="month-item-name">{item.name}</span>
+                            <span className="month-item-date">
+                              {formatDate(item.date, { month: 'short', day: 'numeric' })}
+                              {item.kind === 'extra'
+                                ? ' · Extra'
+                                : item.kind === 'lump'
+                                  ? ' · Lump sum'
+                                  : ''}
+                              {item.isLast ? ' · Last payment' : ''}
+                            </span>
+                          </span>
+                          <span className="month-item-amount">{formatMoney(item.amount, hidden)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {bucket.incomingItems.length > 0 && (
+                  <div className="month-flow-group month-flow-incoming">
+                    <h4>
+                      Should receive <strong>{formatMoney(bucket.received, hidden)}</strong>
+                    </h4>
+                    <ul className="month-items">
+                      {bucket.incomingItems.map((item, itemIndex) => (
+                        <li
+                          key={`${item.receivableId}-${itemIndex}`}
+                          className="month-item month-item-income"
+                        >
+                          <span className="month-income-icon" aria-hidden="true">
+                            <Icon name="coins" size={17} />
+                          </span>
+                          <span className="month-item-main">
+                            <span className="month-item-name">{item.name}</span>
+                            <span className="month-item-date">
+                              {item.date
+                                ? formatDate(item.date, { month: 'short', day: 'numeric' })
+                                : 'Monthly · no due date'}
+                              {item.isLast ? ' · Final payment' : ''}
+                            </span>
+                          </span>
+                          <span className="month-item-amount">{formatMoney(item.amount, hidden)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </details>
+          )
+        })}
+      </div>
+
+      {forecast.length > MONTHS_PREVIEW && (
+        <button
+          type="button"
+          className="button button-secondary button-block forecast-toggle"
+          aria-expanded={showAllMonths}
+          onClick={() => setShowAllMonths((value) => !value)}
+        >
+          {showAllMonths ? 'Show fewer months' : `Show all ${forecast.length} months`}
+          <Icon
+            name="chevronDown"
+            size={17}
+            className={showAllMonths ? 'icon-flip' : ''}
+          />
+        </button>
+      )}
+
+      <p className="plan-note">
+        <Icon name="info" size={17} />
+        <span>
+          {whatIfActive
+            ? 'What-if changes payments only. Monthly receivables are projected from their schedule; overdue amounts are planned for this month.'
+            : 'Projection assumes payments are made on schedule and no extra interest or fees are added. Monthly receivables are estimates, not guaranteed income.'}
+        </span>
+      </p>
+    </section>
+  )
+}
+
 export default function PlanPage({
   debts,
+  receivableForecast = [],
   summary,
   forecast,
   today,
@@ -433,7 +640,6 @@ export default function PlanPage({
   whatIf = { monthlyExtra: '', lumpSum: '' },
   onChangeWhatIf = () => {},
 }) {
-  const [showAllMonths, setShowAllMonths] = useState(false)
   const hasActive = summary.activeCount > 0
   const monthlyValue = parseWhatIfAmount(whatIf.monthlyExtra)
   const lumpValue = parseWhatIfAmount(whatIf.lumpSum)
@@ -448,6 +654,10 @@ export default function PlanPage({
   const whatIfActive = hasActive && simulation.hasExtra
   const displayDebtFreeDate = whatIfActive ? simulation.debtFreeDate : summary.debtFreeDate
   const displayForecast = whatIfActive ? simulation.forecast : forecast
+  const cashflowForecast = useMemo(
+    () => combineForecasts(displayForecast, receivableForecast, today),
+    [displayForecast, receivableForecast, today],
+  )
   const displayPayoffOrder = whatIfActive
     ? simulation.payoffOrder
     : summary.payoffOrder.map(({ debt, projection }) => ({
@@ -458,8 +668,6 @@ export default function PlanPage({
         daysEarlier: 0,
         extraApplied: 0,
       }))
-  const visibleMonths = showAllMonths ? displayForecast : displayForecast.slice(0, MONTHS_PREVIEW)
-  const maxForecastTotal = Math.max(1, ...displayForecast.map((bucket) => bucket.total))
   const todayDebtFree = whatIfActive && simulation.debtFreeDate <= today
   const displayLong =
     Boolean(displayDebtFreeDate) && diffDays(today, displayDebtFreeDate) > FAR_PAYOFF_DAYS
@@ -474,7 +682,7 @@ export default function PlanPage({
         </div>
       </header>
 
-      {debts.length === 0 && (
+      {debts.length === 0 && cashflowForecast.length === 0 && (
         <section className="empty-card" aria-labelledby="plan-empty-title">
           <span className="empty-icon" aria-hidden="true">
             <Icon name="flag" size={27} />
@@ -705,120 +913,6 @@ export default function PlanPage({
             </ol>
           </section>
 
-          <section className="section" aria-labelledby="forecast-title">
-            <div className="section-head">
-              <div>
-                <h2 id="forecast-title" className="section-title">
-                  Calendar & monthly cash flow
-                </h2>
-                <p className="section-sub">
-                  Tap a date to see the planned payments for that day.
-                </p>
-              </div>
-              {whatIfActive && (
-                <span className="preview-badge">
-                  <Icon name="spark" size={13} />
-                  What-if
-                </span>
-              )}
-            </div>
-
-            {displayForecast.length > 0 ? (
-              <>
-                <PaymentCalendar
-                  forecast={displayForecast}
-                  today={today}
-                  hidden={hidden}
-                />
-                <h3 className="forecast-breakdown-title">Monthly breakdown</h3>
-                <div className="month-list">
-                  {visibleMonths.map((bucket, index) => {
-                    const barPercent = Math.max(
-                      6,
-                      Math.round((bucket.total / maxForecastTotal) * 100),
-                    )
-                    return (
-                      <details
-                        key={bucket.key}
-                        className={`month-card${bucket.isCurrent ? ' month-card-current' : ''}${whatIfActive ? ' month-card-whatif' : ''}`}
-                        open={index === 0 ? true : undefined}
-                      >
-                        <summary>
-                          <span className="month-summary-main">
-                            <span className="month-name">{formatMonthKey(bucket.key)}</span>
-                            {bucket.isCurrent && <span className="month-badge">This month</span>}
-                            <span className="month-count">
-                              {bucket.items.length} payment
-                              {bucket.items.length === 1 ? '' : 's'}
-                            </span>
-                          </span>
-                          <span className="month-total">{formatMoney(bucket.total, hidden)}</span>
-                          <Icon name="chevronDown" size={18} className="month-chevron" />
-                          <span className="month-bar" aria-hidden="true">
-                            <span style={{ width: `${barPercent}%` }} />
-                          </span>
-                        </summary>
-                        <ul className="month-items">
-                          {bucket.items.map((item, itemIndex) => (
-                            <li key={`${item.debtId}-${itemIndex}`} className="month-item">
-                              <TypeTile type={item.type} size="sm" />
-                              <span className="month-item-main">
-                                <span className="month-item-name">{item.name}</span>
-                                <span className="month-item-date">
-                                  {formatDate(item.date, { month: 'short', day: 'numeric' })}
-                                  {item.kind === 'extra'
-                                    ? ' · Extra'
-                                    : item.kind === 'lump'
-                                      ? ' · Lump sum'
-                                      : ''}
-                                  {item.isLast ? ' · Last payment' : ''}
-                                </span>
-                              </span>
-                              <span className="month-item-amount">
-                                {formatMoney(item.amount, hidden)}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
-                    )
-                  })}
-                </div>
-
-                {displayForecast.length > MONTHS_PREVIEW && (
-                  <button
-                    type="button"
-                    className="button button-secondary button-block forecast-toggle"
-                    aria-expanded={showAllMonths}
-                    onClick={() => setShowAllMonths((value) => !value)}
-                  >
-                    {showAllMonths
-                      ? 'Show fewer months'
-                      : `Show all ${displayForecast.length} months`}
-                    <Icon
-                      name="chevronDown"
-                      size={17}
-                      className={showAllMonths ? 'icon-flip' : ''}
-                    />
-                  </button>
-                )}
-              </>
-            ) : (
-              <p className="forecast-empty">
-                Wala pang forecast para sa mga buwang ito. Subukan ang ibang what-if amount.
-              </p>
-            )}
-
-            <p className="plan-note">
-              <Icon name="info" size={17} />
-              <span>
-                {whatIfActive
-                  ? 'What-if preview assumes regular installments stay on schedule, overdue balances catch up today, and extra payments go to the utang that would finish soonest. Walang bagong interest o fees.'
-                  : 'Projection assumes you pay each installment on time and no extra interest or fees are added. Overdue amounts are planned as paid today.'}
-              </span>
-            </p>
-          </section>
-
           <section className="calendar-card" aria-labelledby="calendar-title">
             <span className="calendar-icon" aria-hidden="true">
               <Icon name="calendarPlus" size={22} />
@@ -836,6 +930,12 @@ export default function PlanPage({
           </section>
         </>
       )}
+      <MonthlyCashflow
+        forecast={cashflowForecast}
+        today={today}
+        hidden={hidden}
+        whatIfActive={whatIfActive}
+      />
     </div>
   )
 }

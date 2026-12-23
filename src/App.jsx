@@ -31,6 +31,7 @@ import {
 import { formatMoney } from './lib/format.js'
 import { applyServiceWorkerUpdate, UPDATE_READY_EVENT } from './lib/pwa.js'
 import {
+  buildReceivableForecast,
   createReceivable,
   createSampleReceivables,
   editReceivable,
@@ -154,6 +155,10 @@ export default function App() {
   const forecast = useMemo(() => buildForecast(store.debts, today), [store.debts, today])
   const receivablesSummary = useMemo(
     () => summarizeReceivables(store.receivables, today),
+    [store.receivables, today],
+  )
+  const receivablesForecast = useMemo(
+    () => buildReceivableForecast(store.receivables, today),
     [store.receivables, today],
   )
   const sortedReceivables = useMemo(() => sortReceivables(store.receivables), [store.receivables])
@@ -586,6 +591,8 @@ export default function App() {
             <HomePage
               key="home"
               debts={store.debts}
+              forecast={forecast}
+              receivablesForecast={receivablesForecast}
               summary={summary}
               today={today}
               hidden={hidden}
@@ -634,6 +641,7 @@ export default function App() {
             <PlanPage
               key="plan"
               debts={store.debts}
+              receivableForecast={receivablesForecast}
               summary={summary}
               forecast={forecast}
               today={today}

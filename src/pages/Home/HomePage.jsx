@@ -1,4 +1,11 @@
-import { addDays, formatDate, formatMonthYear, formatWeekdayLong, dueInfo } from '../../lib/dates.js'
+import {
+  addDays,
+  formatDate,
+  formatMonthKey,
+  formatMonthYear,
+  formatWeekdayLong,
+  dueInfo,
+} from '../../lib/dates.js'
 import {
   DEBT_TYPES,
   calculateEarningTargets,
@@ -73,6 +80,39 @@ function AkinSnapshot({ summary, hidden, onOpen }) {
       <span className="akin-arrow" aria-hidden="true">
         <Icon name="chevronRight" size={19} />
       </span>
+    </button>
+  )
+}
+
+function MonthlyCashflowSnapshot({ today, amountToPay, amountToReceive, hidden, onOpen }) {
+  return (
+    <button
+      type="button"
+      className="home-cashflow-card"
+      aria-label={`View monthly cash flow for ${formatMonthKey(today.slice(0, 7))}`}
+      onClick={onOpen}
+    >
+      <span className="home-cashflow-heading">
+        <span className="home-cashflow-icon" aria-hidden="true">
+          <Icon name="calendarPlus" size={19} />
+        </span>
+        <span className="home-cashflow-title">
+          <strong>Cash flow this month</strong>
+          <span>{formatMonthKey(today.slice(0, 7))}</span>
+        </span>
+        <Icon name="chevronRight" size={18} className="home-cashflow-arrow" />
+      </span>
+      <span className="home-cashflow-values">
+        <span>
+          <span>Need to pay</span>
+          <strong>{formatMoney(amountToPay, hidden)}</strong>
+        </span>
+        <span className="home-cashflow-incoming">
+          <span>Should receive</span>
+          <strong>{formatMoney(amountToReceive, hidden)}</strong>
+        </span>
+      </span>
+      <span className="home-cashflow-link">See month-by-month plan</span>
     </button>
   )
 }
@@ -191,6 +231,8 @@ function Welcome({ onAdd, onLoadSample }) {
 
 export default function HomePage({
   debts,
+  forecast = [],
+  receivablesForecast = [],
   summary,
   receivablesSummary,
   today,
@@ -211,6 +253,11 @@ export default function HomePage({
     activeCount: 0,
     settledCount: 0,
   }
+  const currentMonth = today.slice(0, 7)
+  const amountToPay = forecast.find((bucket) => bucket.key === currentMonth)?.total ?? 0
+  const amountToReceive =
+    receivablesForecast.find((bucket) => bucket.key === currentMonth)?.total ?? 0
+  const showCashflow = summary.activeCount > 0 || akinSummary.activeCount > 0
 
   if (debts.length === 0) {
     return (
@@ -224,6 +271,15 @@ export default function HomePage({
         <Welcome onAdd={onAdd} onLoadSample={onLoadSample} />
         {akinSummary.totalCount > 0 && (
           <AkinSnapshot summary={akinSummary} hidden={hidden} onOpen={onGoToReceivables} />
+        )}
+        {showCashflow && (
+          <MonthlyCashflowSnapshot
+            today={today}
+            amountToPay={amountToPay}
+            amountToReceive={amountToReceive}
+            hidden={hidden}
+            onOpen={onGoToPlan}
+          />
         )}
       </div>
     )
@@ -339,6 +395,16 @@ export default function HomePage({
       </section>
 
       <EarningTargets monthlyDue={summary.monthlyCommitment} hidden={hidden} />
+
+      {showCashflow && (
+        <MonthlyCashflowSnapshot
+          today={today}
+          amountToPay={amountToPay}
+          amountToReceive={amountToReceive}
+          hidden={hidden}
+          onOpen={onGoToPlan}
+        />
+      )}
 
       {summary.overdueCount > 0 && (
         <div className="alert-strip" role="status">

@@ -2291,6 +2291,10 @@ dd {
 }
 
 .cashflow-calendar-summary p {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px 10px;
   margin-top: 3px;
   color: var(--muted);
   font-size: 11.5px;
@@ -2405,6 +2409,17 @@ dd {
   font-variant-numeric: tabular-nums;
 }
 
+.cashflow-day-totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 10px;
+}
+
+.cashflow-day-totals strong:last-child {
+  color: var(--paid-strong);
+}
+
 .cashflow-day-empty {
   display: block;
   min-height: 0;
@@ -2437,6 +2452,10 @@ dd {
 .cashflow-payment-list li strong {
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
+}
+
+.cashflow-payment-list li.cashflow-payment-income {
+  color: var(--paid-strong);
 }
 
 .forecast-breakdown-title {
@@ -2530,6 +2549,39 @@ dd {
   white-space: nowrap;
 }
 
+.month-cashflow-totals {
+  grid-area: total;
+  display: flex;
+  gap: 10px;
+}
+
+.month-cashflow-totals > span {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.month-cashflow-totals > span > span {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.month-cashflow-totals strong {
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.month-cashflow-totals > span:last-child strong {
+  color: var(--paid-strong);
+}
+
 .month-chevron {
   color: var(--muted);
   transition: transform 0.2s ease;
@@ -2545,6 +2597,34 @@ dd {
   gap: 2px;
   padding: 6px 12px 10px;
   border-top: 1px solid var(--line);
+}
+
+.month-flow-group + .month-flow-group {
+  border-top: 1px solid var(--line);
+}
+
+.month-flow-group > h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
+.month-flow-group > h4 strong {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.month-flow-incoming > h4 strong {
+  color: var(--paid-strong);
+}
+
+.month-flow-group .month-items {
+  border-top: 0;
 }
 
 .month-item {
@@ -2583,6 +2663,21 @@ dd {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.month-income-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--paid-soft);
+  color: var(--paid-strong);
+}
+
+.month-item-income .month-item-amount {
+  color: var(--paid-strong);
 }
 
 .forecast-toggle {
@@ -4175,6 +4270,129 @@ input[type='date']::-webkit-date-and-time-value {
 .akin-card:hover .akin-arrow {
   transform: translateX(2px);
   background: var(--accent-soft);
+}
+
+.home-cashflow-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition:
+    transform 0.12s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.home-cashflow-card:hover {
+  border-color: var(--line-hover);
+  background: var(--surface-raised);
+  box-shadow: 0 14px 30px -20px rgba(18, 55, 42, 0.48);
+}
+
+.home-cashflow-card:active {
+  transform: scale(0.99);
+}
+
+.home-cashflow-card:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.home-cashflow-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-cashflow-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.home-cashflow-title {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.home-cashflow-title strong {
+  color: var(--ink-strong);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.home-cashflow-title > span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.home-cashflow-arrow {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.home-cashflow-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.home-cashflow-values > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+  padding: 10px 11px;
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.home-cashflow-values > span > span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.home-cashflow-values strong {
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: clamp(18px, 5vw, 23px);
+  font-weight: 650;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-cashflow-values .home-cashflow-incoming strong {
+  color: var(--paid-strong);
+}
+
+.home-cashflow-link {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 800;
 }
 
 /* Home — Due this week strip */

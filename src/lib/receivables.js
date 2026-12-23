@@ -1,6 +1,8 @@
 import { addDays, dueInfo, isISODate } from './dates.js'
-import { makeId } from './debts.js'
+import { advanceDueDate, makeId } from './debts.js'
 import { clamp, round2 } from './format.js'
+
+const MAX_FORECAST_PAYMENTS = 1200
 
 function cleanText(value, maxLength) {
   return String(value ?? '').trim().slice(0, maxLength)
@@ -335,6 +337,78 @@ export function summarizeReceivables(receivables, today) {
     overdueCount,
     overdueAmount: round2(overdueAmount),
   }
+}
+
+/** Projects expected incoming payments into monthly buckets. */
+export function buildReceivableForecast(receivables, today) {
+  const buckets = new Map()
+  const currentMonth = `${today.slice(0, 7)}-01`
+
+  function addPayment(key, item) {
+    if (!buckets.has(key)) {
+      buckets.set(key, { key, total: 0, items: [], isCurrent: key === today.slice(0, 7) })
+    }
+    const bucket = buckets.get(key)
+    bucket.total = round2(bucket.total + item.amount)
+    bucket.items.push(item)
+  }
+
+  for (const receivable of receivables) {
+    if (isReceivableSettled(receivable)) continue
+
+    if (hasMonthlyPayment(receivable)) {
+      const count = Math.min(receivablePaymentsLeft(receivable), MAX_FORECAST_PAYMENTS)
+      const baseDate = receivable.dueDate
+        ? receivable.dueDate < today
+          ? today
+          : receivable.dueDate
+        : null
+      let remaining = receivable.remainingBalance
+
+      for (let index = 0; index < count; index += 1) {
+        const date = baseDate
+          ? advanceDueDate(
+              baseDate,
+              'monthly',
+              index,
+              Number(receivable.dueDate.slice(-2)),
+            )
+          : null
+        const key = date ? date.slice(0, 7) : advanceDueDate(currentMonth, 'monthly', index).slice(0, 7)
+        const amount = round2(Math.min(receivable.monthlyPayment, remaining))
+        if (amount < 0.005) break
+        addPayment(key, {
+          receivableId: receivable.id,
+          name: receivable.name,
+          amount,
+          date,
+          isLast: index === count - 1 || amount >= remaining - 0.004,
+        })
+        remaining = round2(Math.max(0, remaining - amount))
+      }
+      continue
+    }
+
+    if (!receivable.dueDate) continue
+    const date = receivable.dueDate < today ? today : receivable.dueDate
+    addPayment(date.slice(0, 7), {
+      receivableId: receivable.id,
+      name: receivable.name,
+      amount: receivable.remainingBalance,
+      date,
+      isLast: true,
+    })
+  }
+
+  return [...buckets.values()]
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .map((bucket) => ({
+      ...bucket,
+      items: bucket.items.sort(
+        (a, b) =>
+          (a.date ?? '').localeCompare(b.date ?? '') || a.name.localeCompare(b.name),
+      ),
+    }))
 }
 
 /** Demo "may utang sa akin" entries relative to today. */
