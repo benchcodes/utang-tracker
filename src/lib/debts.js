@@ -9,6 +9,7 @@ import {
   parseISODate,
 } from './dates.js'
 import { clamp, round2 } from './format.js'
+import { makeReceiptNo, normalizeBalanceAfter, normalizeReceiptNo } from './receipts.js'
 
 export const DEBT_TYPES = [
   { id: 'spaylater', label: 'SPayLater', icon: 'bag', description: 'Shopee installments' },
@@ -171,18 +172,22 @@ export function editDebt(existing, input) {
   }
 }
 
-function normalizePayment(raw) {
+function normalizePayment(raw, totalAmount = 0) {
   if (!raw || typeof raw !== 'object') return null
   const amount = round2(raw.amount)
   if (!Number.isFinite(amount) || amount <= 0) return null
   if (!isISODate(raw.date)) return null
   const cycles = Number.isInteger(raw.cyclesAdvanced) && raw.cyclesAdvanced >= 0 ? raw.cyclesAdvanced : 0
+  const receiptNo = normalizeReceiptNo(raw.receiptNo)
+  const balanceAfter = normalizeBalanceAfter(raw.balanceAfter, totalAmount)
   return {
     id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim().slice(0, 80) : makeId('pay'),
+    ...(receiptNo ? { receiptNo } : {}),
     amount,
     date: raw.date,
     note: cleanText(raw.note, 160),
     cyclesAdvanced: cycles,
+    ...(balanceAfter === null ? {} : { balanceAfter }),
   }
 }
 
@@ -212,7 +217,7 @@ export function normalizeDebt(raw) {
   const remainingBalance = clamp(Number.isFinite(rawRemaining) ? rawRemaining : totalAmount, 0, totalAmount)
 
   const payments = Array.isArray(raw.payments)
-    ? raw.payments.map(normalizePayment).filter(Boolean).slice(0, 500)
+    ? raw.payments.map((entry) => normalizePayment(entry, totalAmount)).filter(Boolean).slice(0, 500)
     : []
 
   const createdAt =
@@ -344,12 +349,15 @@ export function applyPayment(debt, { amount, date, note = '' }) {
     }
   }
 
+  const paymentId = makeId('pay')
   const payment = {
-    id: makeId('pay'),
+    id: paymentId,
+    receiptNo: makeReceiptNo('utang', date, paymentId),
     amount: paid,
     date,
     note: cleanText(note, 160),
     cyclesAdvanced: cycles,
+    balanceAfter: newRemaining,
   }
 
   return {

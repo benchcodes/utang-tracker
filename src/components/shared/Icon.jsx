@@ -187,6 +187,20 @@ const ICONS = {
       <path d="M9 12h6" />
     </>
   ),
+  copy: (
+    <>
+      <rect x="9" y="9" width="11" height="11" rx="2.5" />
+      <path d="M5.5 15H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h8.5A1.5 1.5 0 0 1 15 5v.5" />
+    </>
+  ),
+  printer: (
+    <>
+      <path d="M7 8V4.5h10V8" />
+      <rect x="4" y="8" width="16" height="8.5" rx="2" />
+      <path d="M7 14h10v5.5H7Z" />
+      <path d="M16.5 11h.01" />
+    </>
+  ),
   lock: (
     <>
       <rect x="5" y="10.5" width="14" height="10" rx="2.5" />

@@ -1,6 +1,7 @@
 import { addDays, dueInfo, isISODate } from './dates.js'
 import { advanceDueDate, makeId } from './debts.js'
 import { clamp, round2 } from './format.js'
+import { makeReceiptNo, normalizeBalanceAfter, normalizeReceiptNo } from './receipts.js'
 
 const MAX_FORECAST_PAYMENTS = 1200
 
@@ -114,19 +115,23 @@ export function editReceivable(existing, input) {
   }
 }
 
-function normalizeReceivablePayment(raw) {
+function normalizeReceivablePayment(raw, totalAmount = 0) {
   if (!raw || typeof raw !== 'object') return null
   const amount = round2(raw.amount)
   if (!Number.isFinite(amount) || amount <= 0) return null
   if (!isISODate(raw.date)) return null
+  const receiptNo = normalizeReceiptNo(raw.receiptNo)
+  const balanceAfter = normalizeBalanceAfter(raw.balanceAfter, totalAmount)
   return {
     id:
       typeof raw.id === 'string' && raw.id.trim()
         ? raw.id.trim().slice(0, 80)
         : makeId('recvpay'),
+    ...(receiptNo ? { receiptNo } : {}),
     amount,
     date: raw.date,
     note: cleanText(raw.note, 160),
+    ...(balanceAfter === null ? {} : { balanceAfter }),
   }
 }
 
@@ -148,7 +153,10 @@ export function normalizeReceivable(raw) {
   )
 
   const payments = Array.isArray(raw.payments)
-    ? raw.payments.map(normalizeReceivablePayment).filter(Boolean).slice(0, 500)
+    ? raw.payments
+        .map((entry) => normalizeReceivablePayment(entry, totalAmount))
+        .filter(Boolean)
+        .slice(0, 500)
     : []
 
   const createdAt =
@@ -212,16 +220,20 @@ export function recordReceivablePayment(receivable, { amount, date, note = '' })
   if (!isISODate(date)) throw new RangeError('Payment date is invalid.')
 
   const paid = round2(Math.min(value, receivable.remainingBalance))
+  const newRemaining = round2(Math.max(0, receivable.remainingBalance - paid))
+  const paymentId = makeId('recvpay')
   const payment = {
-    id: makeId('recvpay'),
+    id: paymentId,
+    receiptNo: makeReceiptNo('receive', date, paymentId),
     amount: paid,
     date,
     note: cleanText(note, 160),
+    balanceAfter: newRemaining,
   }
 
   return {
     ...receivable,
-    remainingBalance: round2(Math.max(0, receivable.remainingBalance - paid)),
+    remainingBalance: newRemaining,
     payments: [payment, ...receivable.payments],
   }
 }

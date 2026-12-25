@@ -6,6 +6,16 @@
  */
 export const RELEASES = [
   {
+    version: '1.5.0',
+    date: '2026-12-25',
+    title: 'Resibo sa bawat bayad',
+    highlights: [
+      'Awtomatikong lumalabas ang resibo pagkatapos mag-record ng bayad sa utang o sa Sa Akin, may resibo number, halaga, bagong balanse, at status.',
+      'Mabubuksan muli ang resibo ng kahit anong lumang bayad mula sa payment history ng bawat utang o may utang sa akin.',
+      'May Print / PDF at Copy buttons ang resibo, at hintay muna bago lumabas ang Undo toast habang nakabukas ito.',
+    ],
+  },
+  {
     version: '1.4.1',
     date: '2026-12-22',
     title: 'Total balance kada category',

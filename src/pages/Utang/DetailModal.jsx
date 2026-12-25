@@ -22,6 +22,7 @@ export default function DetailModal({
   onPay,
   onDeleteDebt,
   onDeletePayment,
+  onViewReceipt,
 }) {
   const paid = isPaid(debt)
   const typeInfo = getType(debt.type)
@@ -154,14 +155,24 @@ export default function DetailModal({
                       {payment.note ? ` · ${payment.note}` : ''}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className="history-delete"
-                    aria-label={`Delete payment of ${formatMoney(payment.amount)} on ${formatDate(payment.date, { month: 'long', day: 'numeric', year: 'numeric' })}`}
-                    onClick={() => onDeletePayment(debt.id, payment.id)}
-                  >
-                    <Icon name="trash" size={17} />
-                  </button>
+                  <div className="history-actions">
+                    <button
+                      type="button"
+                      className="history-receipt"
+                      aria-label={`View receipt for payment of ${formatMoney(payment.amount)} on ${formatDate(payment.date, { month: 'long', day: 'numeric', year: 'numeric' })}`}
+                      onClick={() => onViewReceipt(debt.id, payment.id)}
+                    >
+                      <Icon name="receipt" size={17} />
+                    </button>
+                    <button
+                      type="button"
+                      className="history-delete"
+                      aria-label={`Delete payment of ${formatMoney(payment.amount)} on ${formatDate(payment.date, { month: 'long', day: 'numeric', year: 'numeric' })}`}
+                      onClick={() => onDeletePayment(debt.id, payment.id)}
+                    >
+                      <Icon name="trash" size={17} />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>

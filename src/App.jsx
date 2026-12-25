@@ -7,6 +7,7 @@ import PaymentModal from './pages/Utang/PaymentModal.jsx'
 import ReceivableDetailModal from './pages/SaAkin/ReceivableDetailModal.jsx'
 import ReceivableFormModal from './pages/SaAkin/ReceivableFormModal.jsx'
 import ReceivablePaymentModal from './pages/SaAkin/ReceivablePaymentModal.jsx'
+import ReceiptModal from './components/shared/ReceiptModal.jsx'
 import SettingsModal from './components/shared/SettingsModal.jsx'
 import Toast from './components/shared/Toast.jsx'
 import TopBar from './components/shared/TopBar.jsx'
@@ -21,6 +22,7 @@ import {
   buildForecast,
   createDebt,
   editDebt,
+  getType,
   isPaid,
   makeId,
   reapplyPayment,
@@ -30,6 +32,7 @@ import {
 } from './lib/debts.js'
 import { formatMoney } from './lib/format.js'
 import { applyServiceWorkerUpdate, UPDATE_READY_EVENT } from './lib/pwa.js'
+import { buildReceipt } from './lib/receipts.js'
 import {
   buildReceivableForecast,
   createReceivable,
@@ -83,6 +86,7 @@ export default function App() {
   const [modal, setModal] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const [toast, setToast] = useState(null)
+  const [pendingToast, setPendingToast] = useState(null)
   const [today, setToday] = useState(() => todayISO())
   const [theme, setTheme] = useState(() => loadTheme())
   const [systemDark, setSystemDark] = useState(
@@ -170,6 +174,18 @@ export default function App() {
     ? store.receivables.find((receivable) => receivable.id === modal.receivableId) ?? null
     : null
 
+  const activeReceipt = useMemo(() => {
+    if (modal?.type !== 'receipt') return null
+    if (modal.kind === 'receive') {
+      const receivable = store.receivables.find((entry) => entry.id === modal.receivableId) ?? null
+      return buildReceipt('receive', receivable, modal.paymentId)
+    }
+    const debt = store.debts.find((entry) => entry.id === modal.debtId) ?? null
+    return buildReceipt('utang', debt, modal.paymentId, {
+      category: debt ? getType(debt.type).label : '',
+    })
+  }, [modal, store.debts, store.receivables])
+
   const notify = (message, action = null) => {
     setToast({ id: makeId('toast'), message, action })
   }
@@ -201,11 +217,50 @@ export default function App() {
   const openReceivableEdit = (id) => setModal({ type: 'recv-form', receivableId: id })
   const openSettings = () => setModal({ type: 'settings' })
 
+  // Reopening a receipt from payment history pauses any visible toast (and its
+  // Undo action) so it cannot cover the receipt in the top layer.
+  const pauseToastForReceipt = () => {
+    if (!toast) return
+    setPendingToast(toast)
+    setToast(null)
+  }
+
+  const openDebtReceipt = (debtId, paymentId) => {
+    pauseToastForReceipt()
+    setModal({
+      type: 'receipt',
+      kind: 'utang',
+      debtId,
+      paymentId,
+      returnTo: { type: 'detail', debtId },
+    })
+  }
+
+  const openReceivableReceipt = (receivableId, paymentId) => {
+    pauseToastForReceipt()
+    setModal({
+      type: 'receipt',
+      kind: 'receive',
+      receivableId,
+      paymentId,
+      returnTo: { type: 'recv-detail', receivableId },
+    })
+  }
+
   const toggleHidden = () => {
     setStore((previous) => ({
       ...previous,
       settings: { ...previous.settings, hideAmounts: !previous.settings.hideAmounts },
     }))
+  }
+
+  const closeReceipt = () => {
+    setModal(modal?.returnTo ?? null)
+    if (pendingToast) {
+      const nextToast = pendingToast
+      setPendingToast(null)
+      setToast(nextToast)
+    }
   }
 
   function handleSaveDebt(input) {
@@ -245,12 +300,12 @@ export default function App() {
       ...previous,
       debts: previous.debts.map((debt) => (debt.id === id ? updated : debt)),
     }))
-    setModal(null)
-    notify(
-      willBePaid
+    setPendingToast({
+      id: makeId('toast'),
+      message: willBePaid
         ? `Bayad na nang buo ang "${updated.name}"! 🎉`
         : `Na-record ang ${formatMoney(payment.amount)} sa "${updated.name}".`,
-      {
+      action: {
         label: 'Undo',
         run: () => {
           setStore((previous) => ({
@@ -262,7 +317,9 @@ export default function App() {
           notify(`Na-undo ang payment sa "${updated.name}".`)
         },
       },
-    )
+    })
+    setToast(null)
+    setModal({ type: 'receipt', kind: 'utang', debtId: id, paymentId })
   }
 
   function handleDeleteDebt(id) {
@@ -373,12 +430,12 @@ export default function App() {
         receivable.id === id ? updated : receivable,
       ),
     }))
-    setModal(null)
-    notify(
-      willSettle
+    setPendingToast({
+      id: makeId('toast'),
+      message: willSettle
         ? `Kumpleto na ang ${formatMoney(payment.amount)} mula kay ${updated.name}! 🎉`
         : `Na-record ang ${formatMoney(payment.amount)} mula kay ${updated.name}.`,
-      {
+      action: {
         label: 'Undo',
         run: () => {
           setStore((previous) => ({
@@ -390,7 +447,9 @@ export default function App() {
           notify(`Na-undo ang payment mula kay ${updated.name}.`)
         },
       },
-    )
+    })
+    setToast(null)
+    setModal({ type: 'receipt', kind: 'receive', receivableId: id, paymentId })
   }
 
   function handleDeleteReceivable(id) {
@@ -687,6 +746,7 @@ export default function App() {
           onPay={openPay}
           onDeleteDebt={handleDeleteDebt}
           onDeletePayment={handleDeletePayment}
+          onViewReceipt={openDebtReceipt}
         />
       )}
       {modal?.type === 'recv-form' && (!modal.receivableId || activeReceivable) && (
@@ -716,6 +776,14 @@ export default function App() {
           onPay={openReceivablePay}
           onDeleteReceivable={handleDeleteReceivable}
           onDeletePayment={handleDeleteReceivablePayment}
+          onViewReceipt={openReceivableReceipt}
+        />
+      )}
+      {modal?.type === 'receipt' && activeReceipt && (
+        <ReceiptModal
+          key={`receipt-${activeReceipt.kind}-${activeReceipt.paymentId}`}
+          receipt={activeReceipt}
+          onClose={closeReceipt}
         />
       )}
       {modal?.type === 'settings' && (

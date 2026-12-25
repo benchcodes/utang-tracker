@@ -20,6 +20,7 @@ export default function ReceivableDetailModal({
   onPay,
   onDeleteReceivable,
   onDeletePayment,
+  onViewReceipt,
 }) {
   const settled = isReceivableSettled(receivable)
   const info = receivableDueInfo(receivable, today)
@@ -183,14 +184,24 @@ export default function ReceivableDetailModal({
                       {payment.note ? ` · ${payment.note}` : ''}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className="history-delete"
-                    aria-label={`Delete payment of ${formatMoney(payment.amount)} received on ${formatDate(payment.date, { month: 'long', day: 'numeric', year: 'numeric' })}`}
-                    onClick={() => onDeletePayment(receivable.id, payment.id)}
-                  >
-                    <Icon name="trash" size={17} />
-                  </button>
+                  <div className="history-actions">
+                    <button
+                      type="button"
+                      className="history-receipt"
+                      aria-label={`View receipt for payment of ${formatMoney(payment.amount)} received on ${formatDate(payment.date, { month: 'long', day: 'numeric', year: 'numeric' })}`}
+                      onClick={() => onViewReceipt(receivable.id, payment.id)}
+                    >
+                      <Icon name="receipt" size={17} />
+                    </button>
+                    <button
+                      type="button"
+                      className="history-delete"
+                      aria-label={`Delete payment of ${formatMoney(payment.amount)} received on ${formatDate(payment.date, { month: 'long', day: 'numeric', year: 'numeric' })}`}
+                      onClick={() => onDeletePayment(receivable.id, payment.id)}
+                    >
+                      <Icon name="trash" size={17} />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>

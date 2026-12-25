@@ -3615,6 +3615,13 @@ input[type='date']::-webkit-date-and-time-value {
   overflow-wrap: anywhere;
 }
 
+.history-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.history-receipt,
 .history-delete {
   display: grid;
   place-items: center;
@@ -3624,12 +3631,24 @@ input[type='date']::-webkit-date-and-time-value {
   border: 0;
   border-radius: 12px;
   background: transparent;
-  color: var(--danger-quiet);
   cursor: pointer;
   flex-shrink: 0;
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
+}
+
+.history-receipt {
+  color: var(--accent);
+}
+
+.history-receipt:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.history-delete {
+  color: var(--danger-quiet);
 }
 
 .history-delete:hover {
@@ -5454,6 +5473,545 @@ input[type='date']::-webkit-date-and-time-value {
   .month-card summary {
     gap: 6px 7px;
     padding-inline: 11px 9px;
+  }
+}
+
+/* ==========================================================================
+   Payment receipt — paper slip inside a dialog, plus print layout
+   ========================================================================== */
+
+.receipt-dialog {
+  --receipt-glow: light-dark(rgba(221, 240, 106, 0.3), rgba(221, 240, 106, 0.09));
+}
+
+.receipt-head {
+  padding: 20px 56px 10px 20px;
+}
+
+.receipt-head .modal-title {
+  font-size: 30px;
+}
+
+.receipt-head .modal-sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+}
+
+.receipt-body {
+  padding: 8px 16px 18px;
+  background:
+    radial-gradient(110% 70% at 50% 0%, var(--receipt-glow) 0%, transparent 72%),
+    var(--panel);
+}
+
+.receipt-paper-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 4px 2px 14px;
+}
+
+.receipt-paper {
+  --rp-paper: #fffdf6;
+  --rp-ink: #17291f;
+  --rp-muted: #52635a;
+  --rp-line: rgba(23, 41, 31, 0.22);
+  --rp-green: #12372a;
+  --rp-green-soft: #eaf2ec;
+  --rp-band: #f2eedf;
+  --rp-amber: #8a4b08;
+  --rp-amber-soft: #f8ead3;
+
+  position: relative;
+  width: 100%;
+  max-width: 372px;
+  padding: 18px 18px 20px;
+  border: 1px solid rgba(23, 41, 31, 0.12);
+  border-radius: 6px 6px 2px 2px;
+  background: var(--rp-paper);
+  color: var(--rp-ink);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  color-scheme: light;
+  box-shadow:
+    0 22px 40px -24px rgba(3, 17, 11, 0.65),
+    0 2px 0 rgba(23, 41, 31, 0.04);
+}
+
+/* Scalloped torn-paper edge along the bottom of the slip. */
+.receipt-paper::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: -7px;
+  height: 8px;
+  background: var(--rp-paper);
+  -webkit-mask-image: conic-gradient(
+    from -45deg at bottom,
+    transparent,
+    #000 1deg 89deg,
+    transparent 90deg
+  );
+  -webkit-mask-size: 16px 100%;
+  -webkit-mask-position: 50% 0;
+  -webkit-mask-repeat: repeat-x;
+  mask-image: conic-gradient(
+    from -45deg at bottom,
+    transparent,
+    #000 1deg 89deg,
+    transparent 90deg
+  );
+  mask-size: 16px 100%;
+  mask-position: 50% 0;
+  mask-repeat: repeat-x;
+  pointer-events: none;
+}
+
+.receipt-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.receipt-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--rp-green);
+  color: #ddf06a;
+  font-family: var(--font-body);
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.receipt-brand-name {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--rp-green);
+}
+
+.receipt-brand-sub {
+  margin-top: 2px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: var(--rp-muted);
+}
+
+.receipt-rule {
+  height: 1px;
+  margin: 13px 0;
+  background: var(--rp-line);
+}
+
+.receipt-rule-dashed {
+  height: 0;
+  border-top: 1px dashed var(--rp-line);
+  background: transparent;
+}
+
+.receipt-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.receipt-meta-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.receipt-meta-row dt,
+.receipt-label {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  color: var(--rp-muted);
+}
+
+.receipt-meta-row dd {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: right;
+  color: var(--rp-ink);
+  overflow-wrap: anywhere;
+}
+
+.receipt-party-name {
+  margin-top: 3px;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--rp-ink);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.receipt-party-sub {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--rp-muted);
+  overflow-wrap: anywhere;
+}
+
+.receipt-amount-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.receipt-amount-main {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.receipt-amount {
+  margin-top: 1px;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 8.4vw, 38px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--rp-green);
+  overflow-wrap: anywhere;
+}
+
+.receipt-stamp {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 9px;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: rotate(-7deg);
+}
+
+.receipt-stamp-paid {
+  color: #17603f;
+  background: var(--rp-green-soft);
+  box-shadow: inset 0 0 0 1px rgba(23, 96, 63, 0.22);
+}
+
+.receipt-stamp-partial {
+  color: var(--rp-amber);
+  background: var(--rp-amber-soft);
+  box-shadow: inset 0 0 0 1px rgba(138, 75, 8, 0.18);
+}
+
+.receipt-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.receipt-total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.receipt-total-row dt {
+  font-weight: 600;
+  color: var(--rp-muted);
+}
+
+.receipt-total-row dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  color: var(--rp-ink);
+  white-space: nowrap;
+}
+
+.receipt-total-row-primary {
+  padding: 8px 10px;
+  margin-inline: -10px;
+  border-radius: 10px;
+  background: var(--rp-band);
+  font-size: 12.5px;
+}
+
+.receipt-total-row-primary dt {
+  font-weight: 700;
+  color: var(--rp-ink);
+}
+
+.receipt-total-row-primary dd {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--rp-green);
+}
+
+.receipt-note {
+  margin-top: 12px;
+}
+
+.receipt-note-text {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--rp-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.receipt-barcode {
+  width: 72%;
+  height: 24px;
+  margin: 2px auto 0;
+  border-radius: 1px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--rp-ink) 0 2px,
+    transparent 2px 4px,
+    var(--rp-ink) 4px 5px,
+    transparent 5px 8px,
+    var(--rp-ink) 8px 11px,
+    transparent 11px 13px
+  );
+  opacity: 0.72;
+}
+
+.receipt-fineprint {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--rp-muted);
+}
+
+.receipt-fineprint strong {
+  display: block;
+  margin-bottom: 2px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: var(--rp-green);
+}
+
+.receipt-foot {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
+}
+
+.receipt-copy-status {
+  min-height: 16px;
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--muted);
+}
+
+.receipt-copy-status[data-state='copied'] {
+  color: var(--paid-strong);
+}
+
+.receipt-copy-status[data-state='failed'] {
+  color: var(--danger-text);
+}
+
+.receipt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.receipt-foot .receipt-actions .button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 46px;
+  gap: 6px;
+  padding-inline: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.receipt-foot .receipt-actions .button svg {
+  transition: transform 0.15s ease;
+}
+
+.receipt-foot .receipt-actions .receipt-copy:active:not(:disabled) svg {
+  transform: scale(0.92);
+}
+
+.receipt-foot .receipt-actions .receipt-print {
+  flex-basis: 100%;
+}
+
+.receipt-foot .receipt-actions .receipt-copy[data-copy-state='copied'] {
+  border-color: var(--paid-strong);
+  background: var(--paid-soft);
+  color: var(--paid-strong);
+}
+
+.receipt-foot .receipt-actions .receipt-copy[data-copy-state='failed'] {
+  border-color: var(--danger-border);
+  background: var(--coral-soft);
+  color: var(--danger-text);
+}
+
+@media (min-width: 370px) {
+  .receipt-foot .receipt-actions .receipt-print {
+    flex-basis: 0;
+    flex-grow: 1.3;
+  }
+}
+
+@media (max-width: 359px) {
+  .receipt-head {
+    padding: 18px 52px 8px 16px;
+  }
+
+  .receipt-body {
+    padding: 6px 12px 14px;
+  }
+
+  .receipt-paper {
+    padding: 16px 14px 18px;
+  }
+
+  .receipt-amount {
+    font-size: 28px;
+  }
+
+  .receipt-stamp {
+    padding: 5px 7px;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+  }
+
+  .receipt-foot {
+    padding-inline: 12px;
+  }
+
+  .history-item {
+    gap: 6px;
+  }
+}
+
+/* Printing a receipt: hide the app and dialog chrome, then lay the paper slip
+   out as a plain page. Only kicks in while a receipt dialog is open, so normal
+   Ctrl+P on the app keeps working as before. */
+@page {
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body:has(.receipt-dialog[open]) .app,
+  body:has(.receipt-dialog[open]) .skip-link,
+  body:has(.receipt-dialog[open]) .toast,
+  body:has(.receipt-dialog[open]) dialog:not(.receipt-dialog) {
+    display: none !important;
+  }
+
+  .receipt-dialog[open] {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    color: #17291f !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    transform: none !important;
+    animation: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .receipt-dialog[open]::before,
+  .receipt-dialog[open]::after,
+  .receipt-dialog[open]::backdrop,
+  .receipt-dialog .modal-x,
+  .receipt-dialog .receipt-head,
+  .receipt-dialog .receipt-foot {
+    display: none !important;
+    background: transparent !important;
+  }
+
+  .receipt-dialog .receipt-body {
+    display: block !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .receipt-dialog .receipt-paper-wrap {
+    display: block !important;
+    padding: 0 !important;
+  }
+
+  .receipt-dialog .receipt-paper {
+    width: 100% !important;
+    max-width: 96mm !important;
+    margin: 0 auto !important;
+    padding: 7mm 6mm !important;
+    border: 1px dashed #b9c2bb !important;
+    border-radius: 0 !important;
+    background: #fffdf6 !important;
+    box-shadow: none !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .receipt-dialog .receipt-paper::after {
+    display: none !important;
   }
 }
 
