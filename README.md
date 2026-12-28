@@ -28,6 +28,15 @@ It is a standalone installable PWA in this folder. All data stays on your device
 - **Update button & What’s New** — when a new build has been downloaded and is waiting, a “May bagong version. Refresh para ma-update.” bar appears at the top with a **Refresh** button. **Settings → What’s new** lists the latest release notes, keeps older updates in a collapsible section, and includes its own **Refresh** button to activate a waiting update or reload to check. First installs never show the update bar.
 - **Sample data** — load four sample utang and four sample people who owe you to explore the app, then replace or clear both lists anytime.
 
+## How to use
+
+1. Open **https://benchcodes.github.io/utang-tracker/** (or run it locally and open the Vite URL). There is no account, sign-in, or backend.
+2. Use the bottom tabs: **Home**, **Utang**, **Sa Akin**, and **Plan**.
+3. Add your utang (amount, schedule, installment, due date) and any people who owe you. You can load sample data first from **Settings** to explore the app.
+4. Record payments from a card, the week strip, or an entry's detail view. A receipt opens after each payment, and payment history lets you reopen receipts, delete a payment, or undo it from the toast.
+5. Check the **Plan** tab for your debt-free date, payoff order, monthly calendar, and the what-if extra payment simulator. **Settings** has dark mode, hide amounts, backup export/import, calendar reminders (`.ics` download), sample data, and release notes.
+6. Your data lives only in this browser under the `utang-tracker:v1` `localStorage` key. Clearing site data deletes it, so export a backup from **Settings -> Backup & restore** before clearing storage or moving to another device.
+
 ## Run locally
 
 Requires Node.js 20.19+ (or 22.12+) and npm.
